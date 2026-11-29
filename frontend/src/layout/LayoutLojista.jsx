@@ -6,11 +6,12 @@ import { obterPainelLojista } from "@/services/painelLojistaService";
 import { CabecalhoLojista } from "@/components/lojista/CabecalhoLojista";
 import { MenuLateralLojista } from "@/components/lojista/MenuLateralLojista";
 import { BarraInferiorLojista } from "@/components/lojista/BarraInferiorLojista";
+import { RodapeLojista } from "@/components/lojista/RodapeLojista";
 import { FaixaAdmin } from "@/components/navigation/FaixaAdmin";
 
 /*
- * Moldura da área do lojista: cabeçalho, menu lateral (telas grandes) e barra
- * inferior (celular). Carrega a loja e o painel e repassa às páginas pelo
+ * Moldura da área do lojista: cabeçalho, menu lateral (telas grandes), barra
+ * inferior (celular) e rodapé no fim do conteúdo. Carrega a loja e o painel e repassa às páginas pelo
  * contexto do Outlet. O painel é recarregado a cada troca de página, para as
  * pendências do menu ficarem em dia.
  */
@@ -56,6 +57,7 @@ export default function LayoutLojista() {
         <MenuLateralLojista pendencias={pendencias} />
         <main className="min-w-0 flex-1 px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 lg:px-6 lg:pb-10 lg:pt-6">
           <Outlet context={{ loja, painel }} />
+          <RodapeLojista />
         </main>
       </div>
       <BarraInferiorLojista pendencias={pendencias} aoSair={sair} />
