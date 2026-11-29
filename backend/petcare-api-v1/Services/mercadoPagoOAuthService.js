@@ -13,6 +13,12 @@ const { COMISSAO_PERCENTUAL } = require('../Config/financeiro');
 
 const VALIDADE_STATE_MS = 10 * 60 * 1000;
 
+/*
+ * Autorização no domínio do Brasil. O SDK usa auth.mercadopago.com, que abre a
+ * escolha de país e, depois dela, mostra "Este aplicativo não está funcionando".
+ */
+const URL_AUTORIZACAO = 'https://auth.mercadopago.com.br/authorization';
+
 const oauthClient = new OAuth(new MercadoPagoConfig({
     accessToken: process.env.MP_ACCESS_TOKEN || ''
 }));
@@ -80,9 +86,16 @@ function gerarUrlConexao({ lojaId, usuarioId }) {
         nonce: crypto.randomBytes(8).toString('hex')
     });
 
-    return oauthClient.getAuthorizationURL({
-        options: { client_id: clientId, redirect_uri: redirectUri, state }
-    });
+    const url = new URL(URL_AUTORIZACAO);
+    url.search = new URLSearchParams({
+        client_id: clientId,
+        response_type: 'code',
+        platform_id: 'mp',
+        state,
+        redirect_uri: redirectUri
+    }).toString();
+
+    return url.toString();
 }
 
 /** Converte a resposta de token do Mercado Pago no registro cifrado da loja. */

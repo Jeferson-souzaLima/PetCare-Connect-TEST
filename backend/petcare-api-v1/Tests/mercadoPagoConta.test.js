@@ -138,8 +138,10 @@ test('conectar devolve a URL de autorização com o state da loja do token', asy
         assert.equal(resposta.status, 200);
 
         const url = new URL(resposta.body.url);
-        assert.equal(url.origin, 'https://auth.mercadopago.com');
+        assert.equal(`${url.origin}${url.pathname}`, 'https://auth.mercadopago.com.br/authorization');
         assert.equal(url.searchParams.get('client_id'), '123456');
+        assert.equal(url.searchParams.get('response_type'), 'code');
+        assert.equal(url.searchParams.get('platform_id'), 'mp');
         assert.equal(url.searchParams.get('redirect_uri'), process.env.MP_OAUTH_REDIRECT_URI);
 
         const state = servico.lerState(url.searchParams.get('state'));
