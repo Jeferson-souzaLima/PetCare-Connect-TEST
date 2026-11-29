@@ -150,6 +150,19 @@ test('conectar devolve a URL de autorização com o state da loja do token', asy
     });
 });
 
+test('conectar ignora espaços e quebra de linha colados nas variáveis OAuth', async (t) => {
+    const original = { id: process.env.MP_CLIENT_ID, uri: process.env.MP_OAUTH_REDIRECT_URI };
+    t.after(() => { process.env.MP_CLIENT_ID = original.id; process.env.MP_OAUTH_REDIRECT_URI = original.uri; });
+    process.env.MP_CLIENT_ID = ` ${original.id}\n`;
+    process.env.MP_OAUTH_REDIRECT_URI = `${original.uri}\n`;
+
+    await comServidor('/mercadopago', rotas, async (base) => {
+        const url = new URL((await pedir(base, 'POST', '/mercadopago/conta/conectar', USUARIOS.lojista)).body.url);
+        assert.equal(url.searchParams.get('client_id'), original.id);
+        assert.equal(url.searchParams.get('redirect_uri'), original.uri);
+    });
+});
+
 test('conectar responde 503 quando as credenciais OAuth não estão configuradas', async (t) => {
     const original = process.env.MP_CLIENT_SECRET;
     t.after(() => { process.env.MP_CLIENT_SECRET = original; });

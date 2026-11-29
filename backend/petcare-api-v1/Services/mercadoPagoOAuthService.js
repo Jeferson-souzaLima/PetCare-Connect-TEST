@@ -23,11 +23,15 @@ const oauthClient = new OAuth(new MercadoPagoConfig({
     accessToken: process.env.MP_ACCESS_TOKEN || ''
 }));
 
+// Espaço ou quebra de linha colados junto no painel de hospedagem mudam a URL
+// enviada ao Mercado Pago, que então recusa a aplicação.
+const variavelLimpa = (nome) => (process.env[nome] || '').trim();
+
 function configuracaoOAuth() {
     const config = {
-        clientId: process.env.MP_CLIENT_ID,
-        clientSecret: process.env.MP_CLIENT_SECRET,
-        redirectUri: process.env.MP_OAUTH_REDIRECT_URI
+        clientId: variavelLimpa('MP_CLIENT_ID'),
+        clientSecret: variavelLimpa('MP_CLIENT_SECRET'),
+        redirectUri: variavelLimpa('MP_OAUTH_REDIRECT_URI')
     };
 
     if (!config.clientId || !config.clientSecret || !config.redirectUri) {
