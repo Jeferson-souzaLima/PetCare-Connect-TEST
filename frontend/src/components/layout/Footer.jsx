@@ -33,8 +33,43 @@ const GRUPOS = [
   },
 ];
 
-const LINK =
+export const LINK_RODAPE =
   "rounded text-sm text-white/75 transition-colors hover:text-pc-lima focus-visible:text-pc-lima focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-lima/60";
+
+const LINK_LEGAL = "rounded hover:text-pc-lima focus-visible:text-pc-lima focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-lima/60";
+
+/** E-mail de atendimento do rodapé; se não couber, quebra antes do "@" (e não no meio do domínio). */
+export function EmailSuporteRodape({ className = "" }) {
+  const [usuarioEmail, dominioEmail] = EMAIL_SUPORTE.split("@");
+  return (
+    <a href={`mailto:${EMAIL_SUPORTE}`} className={`${LINK_RODAPE} inline-flex items-start gap-2 [overflow-wrap:anywhere] ${className}`}>
+      <Mail size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span>
+        {usuarioEmail}
+        <wbr />@{dominioEmail}
+      </span>
+    </a>
+  );
+}
+
+/** Linha final do rodapé: direitos e links de termos e privacidade (mais o que vier em `extras`). */
+export function LinhaLegalRodape({ extras = [] }) {
+  const links = [...extras, { rotulo: "Termos de uso", destino: "/termos" }, { rotulo: "Política de privacidade", destino: "/privacidade" }];
+  return (
+    <>
+      <p>© {new Date().getFullYear()} PetCare Connect. Todos os direitos reservados.</p>
+      <ul className="flex flex-wrap gap-x-5 gap-y-2">
+        {links.map(({ rotulo, destino }) => (
+          <li key={destino}>
+            <Link to={destino} className={LINK_LEGAL}>
+              {rotulo}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 /**
  * Rodapé do site: apresentação, links por assunto, contato e termos.
@@ -42,9 +77,6 @@ const LINK =
  * espaço (margem negativa + padding) para o verde ir até o fim, com a barra por cima.
  */
 export function Footer() {
-  const ano = new Date().getFullYear();
-  const [usuarioEmail, dominioEmail] = EMAIL_SUPORTE.split("@");
-
   return (
     <footer className="mt-10 bg-pc-verde-900 text-white max-md:-mb-[calc(7rem+env(safe-area-inset-bottom))] max-md:pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto grid max-w-pc-pagina grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 md:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.3fr] lg:py-12">
@@ -64,7 +96,7 @@ export function Footer() {
               <ul className="mt-3 space-y-2.5">
                 {links.map(({ rotulo, destino }) => (
                   <li key={rotulo}>
-                    <Link to={destino} className={LINK}>
+                    <Link to={destino} className={LINK_RODAPE}>
                       {rotulo}
                     </Link>
                   </li>
@@ -76,32 +108,13 @@ export function Footer() {
 
         <div className="col-span-2 sm:col-span-1">
           <h2 className="text-sm font-bold text-white">Atendimento</h2>
-          <a href={`mailto:${EMAIL_SUPORTE}`} className={`${LINK} mt-3 inline-flex items-start gap-2 [overflow-wrap:anywhere]`}>
-            <Mail size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            {/* Se não couber, quebra antes do "@" (e não no meio do domínio). */}
-            <span>
-              {usuarioEmail}
-              <wbr />@{dominioEmail}
-            </span>
-          </a>
+          <EmailSuporteRodape className="mt-3" />
         </div>
       </div>
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-pc-pagina flex-col gap-3 px-4 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between md:px-6">
-          <p>© {ano} PetCare Connect. Todos os direitos reservados.</p>
-          <ul className="flex flex-wrap gap-x-5 gap-y-2">
-            <li>
-              <Link to="/termos" className="rounded hover:text-pc-lima focus-visible:text-pc-lima focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-lima/60">
-                Termos de uso
-              </Link>
-            </li>
-            <li>
-              <Link to="/privacidade" className="rounded hover:text-pc-lima focus-visible:text-pc-lima focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-lima/60">
-                Política de privacidade
-              </Link>
-            </li>
-          </ul>
+          <LinhaLegalRodape />
         </div>
       </div>
     </footer>
