@@ -43,7 +43,7 @@ export default function PoliticaPrivacidadePage() {
 
       <h2>4. Com quem compartilhamos</h2>
       <ul>
-        <li><strong>A loja que você escolher:</strong> recebe os dados necessários para atender seu pedido ou agendamento (nome, contato, endereço de entrega e dados do pet, quando for o caso).</li>
+        <li><strong>A loja que você escolher:</strong> recebe os dados necessários para atender seu pedido ou agendamento (nome, contato, endereço de entrega ou o endereço e a localização da busca e entrega do pet, e dados do pet, quando for o caso).</li>
         <li><strong>Mercado Pago:</strong> processa os pagamentos.</li>
         <li><strong>Provedores de infraestrutura</strong> que hospedam e operam a plataforma: Vercel (site), Render (servidor), Aiven (banco de dados), Cloudflare (rede e armazenamento de imagens) e Brevo (envio de e-mails).</li>
         <li><strong>OpenStreetMap (Nominatim) e ViaCEP:</strong> recebem o endereço ou o CEP informado para encontrar as coordenadas e completar o endereço.</li>

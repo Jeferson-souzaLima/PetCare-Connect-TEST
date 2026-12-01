@@ -4,6 +4,7 @@ const AgendaBloqueios = require('../Models/agendaBloqueiosModel');
 const Agendamentos = require('../Models/agendamentosModel');
 const Servicos = require('../Models/servicosModel');
 const { responderErroInterno, registrarErroInterno } = require('../utils/erroInterno');
+const { agoraNoHorarioDasLojas } = require('../utils/dataLocal');
 
 // ========================
 // Configura��o da Agenda
@@ -193,6 +194,15 @@ exports.getHorariosDisponiveis = async (req, res) => {
             });
         }
 
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data))) {
+            return res.status(400).json({ message: 'Data inválida.' });
+        }
+
+        // Dia que já passou não tem horário; hoje, só os horários que ainda não começaram.
+        const { data: hoje, dataHora: agora } = agoraNoHorarioDasLojas();
+        if (data < hoje) return res.json([]);
+        const horaMinima = data === hoje ? agora.slice(11, 16) : null;
+
         Servicos.getById(servico_id, async (err, servico) => {
 
             if (err)
@@ -296,7 +306,8 @@ exports.getHorariosDisponiveis = async (req, res) => {
 
                 if (
                     !bloqueado &&
-                    quantidade < config.capacidade_por_horario
+                    quantidade < config.capacidade_por_horario &&
+                    !(horaMinima && horaStr <= horaMinima)
                 ) {
                     horarios.push(horaStr);
                 }

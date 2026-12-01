@@ -1,26 +1,45 @@
-import { API_URL } from "@/services/apiUrl";
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft, CalendarDays } from "lucide-react";
 import { cancelarMeuAgendamento } from "@/services/agendaService";
+import { listarMeusAgendamentos } from "@/services/homeService";
 import MensagemStatus from "@/components/ui/MensagemStatus";
+import { CartaoMeuAgendamento } from "@/components/agendamento/CartaoMeuAgendamento";
+import { Footer } from "@/components/layout/Footer";
 
 // O cliente cancela antes do horário começar (regra validada no backend).
 const podeCancelar = (agendamento) =>
   ["aguardando_pagamento", "confirmado"].includes(agendamento.status) &&
   new Date(agendamento.data_inicio) > new Date();
 
+const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
+
 export default function MeusAgendamentosPage() {
   const [agendamentos, setAgendamentos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [estado, setEstado] = useState("carregando");
   const [cancelando, setCancelando] = useState(null);
   const [aviso, setAviso] = useState(null);
-  const navigate = useNavigate();
+  const novoAgendamento = useLocation().state?.novoAgendamento;
+
+  useEffect(() => {
+    let ativo = true;
+    listarMeusAgendamentos()
+      .then((lista) => {
+        if (!ativo) return;
+        setAgendamentos(Array.isArray(lista) ? lista : []);
+        setEstado("pronto");
+      })
+      .catch((erro) => {
+        console.error("Erro ao carregar agendamentos:", erro?.response?.status ?? erro?.message);
+        if (ativo) setEstado("erro");
+      });
+    return () => { ativo = false; };
+  }, []);
 
   const cancelar = async (agendamento) => {
     const confirmacao = agendamento.status === "confirmado"
       ? "Cancelar este agendamento? O valor pago será devolvido pelo Mercado Pago na mesma forma de pagamento."
       : "Cancelar este agendamento?";
-
     if (!window.confirm(confirmacao)) return;
 
     setCancelando(agendamento.id);
@@ -32,205 +51,59 @@ export default function MeusAgendamentosPage() {
     } catch (error) {
       setAviso({
         tipo: "erro",
-        texto: error.response?.data?.mensagem || error.response?.data?.message || "Não foi possível cancelar o agendamento."
+        texto: error.response?.data?.mensagem || error.response?.data?.message || "Não foi possível cancelar o agendamento.",
       });
     } finally {
       setCancelando(null);
     }
   };
 
-  const location = useLocation();
-  const novoAgendamento = location.state?.novoAgendamento;
-
-  useEffect(() => {
-    fetch(`${API_URL}/agendamentos/meus`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
-      },
-    })
-      .then((res) => res.json())
-      .then(setAgendamentos)
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-60">
-        <p className="text-gray-500">Carregando agendamentos...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-pc-fundo">
+      <div className="mx-auto max-w-3xl px-4 py-5 md:py-8">
+        <Link to="/perfil" className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-semibold text-pc-verde-700 hover:underline ${FOCO}`}>
+          <ArrowLeft size={18} aria-hidden="true" />
+          Voltar ao perfil
+        </Link>
+        <h1 className="mt-1 text-2xl font-bold text-pc-texto">Meus agendamentos</h1>
+        <p className="mt-1 text-sm text-pc-texto-suave">Acompanhe os serviços agendados para os seus pets.</p>
 
-      {/* CABEÇALHO */}
-      <header className="bg-gradient-to-r from-green-200 to-green-300 shadow-md rounded-b-3xl p-6">
+        <div className="mt-5 space-y-3">
+          <MensagemStatus mensagem={aviso} />
 
-        <button
-          onClick={() => navigate("/perfil")}
-          className="flex items-center gap-2 text-green-900 hover:text-green-700 font-medium transition mb-4"
-        >
-          ← Voltar ao perfil
-        </button>
+          {estado === "carregando" && <p className="py-10 text-center text-pc-texto-suave">Carregando agendamentos...</p>}
 
-        <h1 className="text-2xl font-bold text-green-900">
-          📅 Meus Agendamentos
-        </h1>
+          {estado === "erro" && (
+            <MensagemStatus mensagem={{ tipo: "erro", texto: "Não foi possível carregar seus agendamentos. Tente novamente em instantes." }} />
+          )}
 
-        <p className="text-green-800 text-sm mt-1">
-          Acompanhe todos os seus serviços agendados em um só lugar.
-        </p>
-
-      </header>
-
-      {/* CONTEÚDO */}
-      <div className="px-4">
-
-        {agendamentos.length === 0 ? (
-
-          <div className="bg-white rounded-2xl shadow-md border p-10 text-center">
-
-            <div className="text-6xl mb-4">
-              🐶
+          {estado === "pronto" && agendamentos.length === 0 && (
+            <div className="rounded-pc-card bg-white p-8 text-center shadow-pc-card">
+              <CalendarDays size={40} aria-hidden="true" className="mx-auto text-pc-verde-700" />
+              <h2 className="mt-3 text-lg font-bold text-pc-texto">Nenhum agendamento ainda</h2>
+              <p className="mt-1 text-sm text-pc-texto-suave">Quando você agendar um serviço, ele aparece aqui.</p>
+              <Link
+                to="/servicos"
+                className={`mt-5 inline-flex min-h-[48px] items-center justify-center rounded-pc-pill bg-pc-verde-900 px-6 font-semibold text-white hover:bg-pc-verde-700 ${FOCO}`}
+              >
+                Ver serviços
+              </Link>
             </div>
+          )}
 
-            <h2 className="text-xl font-semibold text-gray-800">
-              Nenhum agendamento encontrado
-            </h2>
-
-            <p className="text-gray-500 mt-2">
-              Quando você agendar um serviço,
-              ele aparecerá aqui para acompanhamento.
-            </p>
-
-          </div>
-
-        ) : (
-
-          <div className="space-y-4">
-
-            <MensagemStatus mensagem={aviso} />
-
-            {agendamentos.map((agendamento) => {
-
-              return (
-                <div
-                  key={agendamento.id}
-                  className="bg-white rounded-2xl shadow-md border hover:shadow-lg transition overflow-hidden"
-                >
-              
-                {/* Barra lateral de status */}
-                <div
-                    className={`h-2 ${
-                    agendamento.status === "aguardando_pagamento"
-                        ? "bg-yellow-400"
-                        : agendamento.status === "confirmado"
-                        ? "bg-blue-500"
-                        : agendamento.status === "concluido"
-                        ? "bg-green-600"
-                        : "bg-red-500"
-                    }`}
-                />
-
-                <div className="p-5">
-
-                    {/* Loja */}
-                    <div className="flex justify-between items-start">
-                      <h2 className="text-lg font-bold text-green-900">
-                        {agendamento.loja_nome}
-                      </h2>
-
-                      {agendamento.id === novoAgendamento && (
-                        <span className="px-2 py-1 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold uppercase tracking-wide">
-                          NOVO
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Serviço */}
-                    <p className="text-gray-800 font-medium mt-1">
-                    {agendamento.servico_nome}
-                    </p>
-
-                    {/* Pet */}
-                    <p className="text-gray-500 mt-1">
-                    🐶 {agendamento.pet_nome}
-                    </p>
-
-                    {/* Data e Hora */}
-                    <div className="flex justify-between mt-4 text-sm text-gray-600">
-
-                    <span>
-                        📅{" "}
-                        {new Date(agendamento.data_inicio).toLocaleDateString("pt-BR")}
-                    </span>
-
-                    <span>
-                        🕒{" "}
-                        {new Date(agendamento.data_inicio).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        })}
-                    </span>
-
-                    </div>
-
-                    {/* Rodapé */}
-                    <div className="flex justify-between items-center mt-5">
-
-                    <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                        agendamento.status === "aguardando_pagamento"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : agendamento.status === "confirmado"
-                            ? "bg-blue-100 text-blue-800"
-                            : agendamento.status === "concluido"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-red-100 text-red-700"
-                        }`}
-                    >
-                        {agendamento.status.replace("_", " ")}
-                    </span>
-
-                    <button
-                        className="text-green-700 font-semibold hover:underline"
-                    >
-                        Ver detalhes →
-                    </button>
-
-                    </div>
-
-                    {podeCancelar(agendamento) && (
-                      <div className="mt-4 border-t pt-4">
-                        <button
-                          type="button"
-                          onClick={() => cancelar(agendamento)}
-                          disabled={cancelando === agendamento.id}
-                          className="w-full rounded-xl border border-red-200 py-2 font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-60 sm:w-auto sm:px-6"
-                        >
-                          {cancelando === agendamento.id ? "Cancelando..." : "Cancelar agendamento"}
-                        </button>
-                        {agendamento.status === "confirmado" && (
-                          <p className="mt-2 text-xs text-gray-500">
-                            O valor pago é devolvido pelo Mercado Pago.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    </div>
-
-                </div>
-                );
-              })}
-
-          </div>
-
-        )}
-
+          {agendamentos.map((agendamento) => (
+            <CartaoMeuAgendamento
+              key={agendamento.id}
+              agendamento={agendamento}
+              novo={agendamento.id === novoAgendamento}
+              podeCancelar={podeCancelar(agendamento)}
+              cancelando={cancelando === agendamento.id}
+              aoCancelar={cancelar}
+            />
+          ))}
+        </div>
       </div>
-
+      <Footer />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { FaArrowLeft, FaCheck, FaTimes, FaTrash } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
+import { dataLocalISO, formatarDataHora, formatarMoeda } from "@/utils/formatadores";
 
 export default function AgendaLojistaPage() {
   const [agendamentos, setAgendamentos] = useState([]);
@@ -13,21 +14,14 @@ export default function AgendaLojistaPage() {
   const [servicos, setServicos] = useState([]);  
   const [confirmarDelete, setConfirmarDelete] = useState(null);
   const [datasComAgendamentos, setDatasComAgendamentos] = useState([]);
+  const [mesVisivel, setMesVisivel] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const navigate = useNavigate();
 
-  const buscarDatasComAgendamentos = async () => {
+  // Marca os dias do mês exibido no calendário (a data final é exclusiva).
+  const buscarDatasComAgendamentos = async (inicioDoMes) => {
     try {
-      const hoje = new Date();
-
-      const dataInicial = hoje.toISOString().split("T")[0];
-
-      const dataFinal = new Date(
-        hoje.getFullYear(),
-        hoje.getMonth() + 1,
-        0
-      )
-        .toISOString()
-        .split("T")[0];
+      const dataInicial = dataLocalISO(inicioDoMes);
+      const dataFinal = dataLocalISO(new Date(inicioDoMes.getFullYear(), inicioDoMes.getMonth() + 1, 1));
 
       const response = await fetch(
         `${API_URL}/agendamentos/lojista/datas-confirmadas?data_inicial=${dataInicial}&data_final=${dataFinal}`,
@@ -168,10 +162,8 @@ export default function AgendaLojistaPage() {
 
   const buscarAgendamentosDoDia = async (date) => {
     try {
-      const dataFormatada = date.toISOString().split("T")[0];
-
       const response = await fetch(
-        `${API_URL}/agendamentos/lojista?data=${dataFormatada}`,
+        `${API_URL}/agendamentos/lojista?data=${dataLocalISO(date)}`,
         {
           headers: {
             Authorization: `Bearer ${localStorage.getItem("token")}`
@@ -299,8 +291,8 @@ export default function AgendaLojistaPage() {
   };
 
   useEffect(() => {
-    buscarDatasComAgendamentos();
-  }, []);
+    buscarDatasComAgendamentos(mesVisivel);
+  }, [mesVisivel]);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
@@ -362,6 +354,9 @@ export default function AgendaLojistaPage() {
         <Calendar
           onChange={setSelectedDate}
           value={selectedDate}
+          onActiveStartDateChange={({ activeStartDate, view }) => {
+            if (view === "month" && activeStartDate) setMesVisivel(activeStartDate);
+          }}
           minDetail="month"
           next2Label={null}
           prev2Label={null}
@@ -377,10 +372,8 @@ export default function AgendaLojistaPage() {
           tileContent={({ date, view }) => {
             if (view !== "month") return null;
 
-            const dataCalendario = date.toISOString().split("T")[0];
-
             const possuiAgendamentoConfirmado =
-              datasComAgendamentos.includes(dataCalendario);
+              datasComAgendamentos.includes(dataLocalISO(date));
 
             return possuiAgendamentoConfirmado ? (
               <div className="flex justify-center mt-1">
@@ -417,8 +410,14 @@ export default function AgendaLojistaPage() {
                 </p>
 
                 <p className="text-sm text-gray-600">
-                  🐶 {ag.pet_nome} • {ag.cliente_nome}
+                  🐾 {ag.pet_nome} • {ag.cliente_nome}
                 </p>
+
+                {Number(ag.busca_entrega) === 1 && (
+                  <p className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                    Busca e entrega
+                  </p>
+                )}
 
                 {ag.observacoes && (
                   <p className="text-xs text-orange-600 mt-1">
@@ -539,9 +538,7 @@ export default function AgendaLojistaPage() {
 
                 <p>
                   <strong>Data:</strong>{" "}
-                  {new Date(
-                    agendamentoSelecionado.data_inicio
-                  ).toLocaleString()}
+                  {formatarDataHora(agendamentoSelecionado.data_inicio)}
                 </p>
 
                 <p>
@@ -556,8 +553,25 @@ export default function AgendaLojistaPage() {
                 </p>
 
                 <p>
-                  <strong>Telefone:</strong> {agendamentoSelecionado.cliente_telefone_externo}
+                  <strong>Telefone:</strong> {agendamentoSelecionado.cliente_telefone || "Não informado"}
                 </p>
+
+                {Number(agendamentoSelecionado.busca_entrega) === 1 && (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p className="font-semibold">Busca e entrega do pet ({formatarMoeda(agendamentoSelecionado.valor_busca_entrega)})</p>
+                    <p className="mt-1">{agendamentoSelecionado.endereco_busca || "Localização atual do cliente"}</p>
+                    {agendamentoSelecionado.latitude_busca != null && (
+                      <a
+                        href={`https://www.google.com/maps?q=${agendamentoSelecionado.latitude_busca},${agendamentoSelecionado.longitude_busca}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-block font-semibold text-amber-800 underline"
+                      >
+                        Abrir no mapa
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 {agendamentoSelecionado.observacoes && (
                   <p>

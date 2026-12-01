@@ -17,10 +17,17 @@ const Agendamentos = {
                 data_fim,
                 status,
                 criado_por,
-                observacoes
+                observacoes,
+                busca_entrega,
+                valor_busca_entrega,
+                endereco_busca,
+                latitude_busca,
+                longitude_busca
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
+
+        const busca = dados.busca_entrega || null;
 
         db.query(query, [
             dados.loja_id,
@@ -33,7 +40,12 @@ const Agendamentos = {
             dados.data_fim,
             dados.status,
             dados.criado_por,
-            dados.observacoes || null
+            dados.observacoes || null,
+            busca ? 1 : 0,
+            busca ? busca.valor : 0,
+            busca ? busca.endereco : null,
+            busca ? busca.latitude : null,
+            busca ? busca.longitude : null
         ], callback);
     },
 
@@ -93,6 +105,7 @@ const Agendamentos = {
                 a.loja_id,
                 a.status,
                 a.created_at,
+                a.valor_busca_entrega,
                 s.nome AS servico_nome,
                 s.preco AS valor
             FROM agendamentos a
@@ -173,14 +186,15 @@ const Agendamentos = {
     },
 
     getDatasComAgendamentosConfirmados: (loja_id, dataInicial, dataFinal, callback) => {
+        // Data como texto ('AAAA-MM-DD'), que é o que o calendário compara.
         const query = `
-            SELECT DISTINCT DATE(data_inicio) AS data
+            SELECT DISTINCT DATE_FORMAT(data_inicio, '%Y-%m-%d') AS data
             FROM agendamentos
             WHERE loja_id = ?
             AND status = 'confirmado'
             AND data_inicio >= ?
             AND data_inicio < ?
-            ORDER BY data_inicio ASC
+            ORDER BY data ASC
         `;
 
         db.query(

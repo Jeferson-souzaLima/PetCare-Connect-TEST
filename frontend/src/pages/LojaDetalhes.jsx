@@ -16,6 +16,7 @@ import {
 import { useCarrinho } from "../context/CarrinhoContext";
 import { VisualizacaoRapidaProduto } from "../components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "../hooks/useVisualizacaoRapida";
+import { AvisoLojaSemPagamento, BotaoIndisponivelOnline } from "../components/loja/AvisoLojaSemPagamento";
 
 export default function LojaDetalhes() {
   const { id } = useParams();
@@ -260,6 +261,9 @@ export default function LojaDetalhes() {
     );
   }
 
+  // Sem Mercado Pago conectado a loja aparece, mas não vende nem agenda pelo site.
+  const recebeOnline = loja.recebe_online !== false;
+
   return (
     <div className="bg-[#EBE9E9] min-h-screen">
       <main className="max-w-7xl mx-auto px-4 py-5 md:py-8">
@@ -394,6 +398,8 @@ export default function LojaDetalhes() {
           </div>
         </section>
 
+        {!recebeOnline && <AvisoLojaSemPagamento className="mt-4" />}
+
         {/* CONTEÚDO */}
         <section className="mt-6">
 
@@ -526,7 +532,9 @@ export default function LojaDetalhes() {
                             event.stopPropagation()
                           }
                         >
-                          {qtd === 0 ? (
+                          {!recebeOnline ? (
+                            <BotaoIndisponivelOnline />
+                          ) : qtd === 0 ? (
                             <button
                               type="button"
                               onClick={() => aumentar(item.id)}
@@ -682,6 +690,9 @@ export default function LojaDetalhes() {
                         {formatarPreco(item.preco)}
                       </p>
 
+                      {!recebeOnline ? (
+                        <div className="mt-4"><BotaoIndisponivelOnline /></div>
+                      ) : (
                       <button
                         type="button"
                         onClick={() =>
@@ -707,6 +718,7 @@ export default function LojaDetalhes() {
                         <CalendarDays className="w-4 h-4" />
                         Agendar
                       </button>
+                      )}
                     </div>
                   </article>
                 ))}

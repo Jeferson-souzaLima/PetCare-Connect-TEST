@@ -25,6 +25,7 @@ const OPCOES_TRANSPORTE = [
 export default function SeletorTransporte({
   transporte,
   onSelecionarTransporte,
+  buscaDisponivel,
   ...entrega
 }) {
   return (
@@ -41,12 +42,15 @@ export default function SeletorTransporte({
         {OPCOES_TRANSPORTE.map((opcao) => {
           const Icon = opcao.icon;
           const selecionada = transporte === opcao.id;
+          const indisponivel = opcao.id === "com" && !buscaDisponivel;
 
           return (
             <button
               key={opcao.id}
               type="button"
               onClick={() => onSelecionarTransporte(opcao.id)}
+              disabled={indisponivel}
+              aria-pressed={selecionada}
               className={`
                 relative
                 text-left
@@ -54,10 +58,12 @@ export default function SeletorTransporte({
                 border
                 p-4
                 transition
+                disabled:cursor-not-allowed
+                disabled:opacity-60
                 ${
                   selecionada
                     ? "border-green-700 bg-green-50 shadow-sm"
-                    : "border-gray-200 bg-white hover:border-green-300"
+                    : "border-gray-200 bg-white hover:border-green-300 disabled:hover:border-gray-200"
                 }
               `}
             >
@@ -78,7 +84,7 @@ export default function SeletorTransporte({
                   </p>
 
                   <p className="mt-1 text-sm text-gray-500">
-                    {opcao.descricao}
+                    {indisponivel ? "Esta loja não oferece busca e entrega." : opcao.descricao}
                   </p>
                 </div>
               </div>

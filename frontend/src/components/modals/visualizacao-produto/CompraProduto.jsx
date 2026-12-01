@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Minus, Plus, ShoppingCart, Store, Truck } from "lucide-react";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
+import { AvisoLojaSemPagamento } from "@/components/loja/AvisoLojaSemPagamento";
 import { useCarrinho } from "@/context/CarrinhoContext";
 import { useAuth } from "@/hooks/useAuth";
 import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
@@ -47,9 +48,10 @@ export function CompraProduto({ produto, tituloId, aoAdicionar, adicionado, aoFe
   const fazEntrega = produto.loja?.entrega_ativa === true;
   const modalidade = fazEntrega ? modalidadeEntrega : "retirada";
   const preco = Number(produto.preco) || 0;
+  const recebeOnline = produto.loja?.recebe_online !== false;
 
   function adicionar() {
-    if (!temEstoque) return;
+    if (!temEstoque || !recebeOnline) return;
     if (modalidade !== modalidadeEntrega) setModalidadeEntrega(modalidade);
     if (adicionarItem(itemDoCarrinho(produto, quantidade))) aoAdicionar();
   }
@@ -109,16 +111,18 @@ export function CompraProduto({ produto, tituloId, aoAdicionar, adicionado, aoFe
         />
       </div>
 
+      {!recebeOnline && <AvisoLojaSemPagamento className="mt-5" />}
+
       <button
         type="button"
         onClick={adicionar}
-        disabled={!temEstoque}
+        disabled={!temEstoque || !recebeOnline}
         className={`mt-5 flex min-h-[56px] w-full items-center justify-center gap-3 rounded-pc-pill text-lg font-bold text-white shadow-md transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40 disabled:cursor-not-allowed disabled:bg-gray-400 disabled:shadow-none ${
           adicionado ? "bg-pc-verde-900" : "bg-pc-verde-700 hover:bg-pc-verde-900"
         }`}
       >
         {adicionado ? <Check size={22} aria-hidden="true" /> : <ShoppingCart size={22} aria-hidden="true" />}
-        {!temEstoque ? "Produto esgotado" : adicionado ? "Adicionar mais ao carrinho" : "Adicionar ao carrinho"}
+        {!recebeOnline ? "Indisponível online" : !temEstoque ? "Produto esgotado" : adicionado ? "Adicionar mais ao carrinho" : "Adicionar ao carrinho"}
       </button>
 
       {produto.loja?.id && (

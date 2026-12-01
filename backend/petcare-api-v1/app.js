@@ -1,4 +1,5 @@
 require('dotenv').config();
+require('./Config/fuso');
 
 const express = require('express');
 const path = require('path');

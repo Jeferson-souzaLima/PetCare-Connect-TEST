@@ -38,6 +38,7 @@ function criarConexao() {
 }
 
 const poolFalso = {
+    on() {}, // eventos do pool (ex.: 'connection', que ajusta o fuso), sem efeito aqui
     getConnection(callback) {
         const conexao = livres.pop() || contextoDoPool.runInAsyncScope(criarConexao);
         emUso++;

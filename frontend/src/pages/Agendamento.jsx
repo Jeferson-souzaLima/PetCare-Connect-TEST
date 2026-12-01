@@ -18,6 +18,9 @@ import {
 import { useDadosAgendamento } from "../hooks/useDadosAgendamento";
 import { calcularFrete as calcularFreteApi } from "../services/freteService";
 import { obterLocalizacaoAtual } from "../utils/localizacao";
+import { dataLocalISO } from "../utils/formatadores";
+import { enderecoEmTexto } from "../utils/endereco";
+import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
 
 export default function Agendamento() {
   const { servicoId, lojaId } = useParams();
@@ -58,19 +61,23 @@ export default function Agendamento() {
   // ==========================================================
 
   const [frete, setFrete] = useState(0);
-  const [, setDistanciaEntrega] = useState(null);
+  // Só com o valor calculado pela API a busca e entrega pode ser confirmada.
+  const [freteCalculado, setFreteCalculado] = useState(false);
   const [calculandoFrete, setCalculandoFrete] = useState(false);
   const [usandoLocalizacao, setUsandoLocalizacao] = useState(false);
+  const [usouLocalizacaoAtual, setUsouLocalizacaoAtual] = useState(false);
   const [mensagemLocalizacao, setMensagemLocalizacao] = useState("");
 
   // ==========================================================
   // DATA MÍNIMA
   // ==========================================================
 
-  const hoje = new Date();
-  hoje.setMinutes(hoje.getMinutes() - hoje.getTimezoneOffset());
+  const dataMinima = dataLocalISO();
 
-  const dataMinima = hoje.toISOString().split("T")[0];
+  // Com um único pet cadastrado, ele já vem escolhido.
+  useEffect(() => {
+    if (pets.length === 1) setPetSelecionado((atual) => atual || pets[0].id);
+  }, [pets]);
 
   // ==========================================================
   // VALIDAÇÃO
@@ -95,6 +102,7 @@ export default function Agendamento() {
       const coordenadas = await obterLocalizacaoAtual();
 
       setCoordenadasEntrega(coordenadas);
+      setUsouLocalizacaoAtual(true);
 
       setMensagemLocalizacao(
         "Localização atual definida para o cálculo da busca e entrega."
@@ -155,9 +163,17 @@ export default function Agendamento() {
     }
   };
 
+  // O "min" do campo não impede digitar uma data passada; o backend também recusa.
   function alterarData(novaData) {
-    setData(novaData);
     setHora("");
+    if (novaData && novaData < dataMinima) {
+      setData("");
+      setHorariosDisponiveis([]);
+      setErro("Escolha uma data a partir de hoje.");
+      return;
+    }
+    setErro(null);
+    setData(novaData);
     carregarHorarios(novaData);
   }
 
@@ -166,20 +182,16 @@ export default function Agendamento() {
   // ==========================================================
 
   const calcularFrete = useCallback(async () => {
-    if (transporte !== "com") {
-      setFrete(0);
-      setDistanciaEntrega(null);
-      setCalculandoFrete(false);
-      return;
-    }
+    setFrete(0);
+    setFreteCalculado(false);
 
     if (
+      transporte !== "com" ||
       !lojaId ||
       !coordenadasEntrega?.latitude ||
       !coordenadasEntrega?.longitude
     ) {
-      setFrete(0);
-      setDistanciaEntrega(null);
+      setCalculandoFrete(false);
       return;
     }
 
@@ -194,12 +206,13 @@ export default function Agendamento() {
       });
 
       setFrete(resultado.frete);
-      setDistanciaEntrega(resultado.distanciaKm);
+      setFreteCalculado(true);
     } catch (error) {
-      console.error("Erro ao calcular frete:", error);
-
-      setFrete(0);
-      setDistanciaEntrega(null);
+      // Fora do raio ou loja sem entrega (4xx) é regra de negócio: só avisa o cliente.
+      const status = error.response?.status;
+      if (!status || status >= 500) {
+        console.error("Erro ao calcular frete:", status ?? error.message);
+      }
 
       setErro(
         error.response?.data?.mensagem ||
@@ -262,7 +275,14 @@ export default function Agendamento() {
         alert("Aguarde o cálculo da busca e entrega.");
         return;
       }
+
+      if (!freteCalculado) {
+        alert("A busca e entrega não está disponível para este endereço.");
+        return;
+      }
     }
+
+    const buscaEntrega = transporte === "com";
 
     if (processandoAgendamento) {
       return;
@@ -298,6 +318,14 @@ export default function Agendamento() {
             pet_nome: pet ? pet.nome : null,
 
             observacoes,
+
+            // O valor é recalculado pela API a partir da localização.
+            busca_entrega: buscaEntrega,
+            ...(buscaEntrega && {
+              latitude: coordenadasEntrega.latitude,
+              longitude: coordenadasEntrega.longitude,
+              endereco_busca: usouLocalizacaoAtual ? null : enderecoEmTexto(endereco) || null,
+            }),
           }),
         }
       );
@@ -381,7 +409,10 @@ export default function Agendamento() {
   }
 
   const aguardandoEntrega =
-    transporte === "com" && (!coordenadasEntrega || calculandoFrete);
+    transporte === "com" && (!coordenadasEntrega || calculandoFrete || !freteCalculado);
+
+  // Sem Mercado Pago conectado a loja não recebe o pagamento: o agendamento fica bloqueado.
+  const recebeOnline = loja?.recebe_online !== false;
 
   return (
     <div className="bg-[#EBE9E9] min-h-screen">
@@ -409,6 +440,8 @@ export default function Agendamento() {
 
         <AgendamentoCabecalho loja={loja} servico={servico} />
 
+        {!recebeOnline && <AvisoLojaSemPagamento className="mt-4" />}
+
         <SeletorPet
           pets={pets}
           petSelecionado={petSelecionado}
@@ -430,6 +463,7 @@ export default function Agendamento() {
         />
 
         <SeletorTransporte
+          buscaDisponivel={Boolean(loja?.entrega_ativa)}
           transporte={transporte}
           onSelecionarTransporte={(opcao) => {
             setTransporte(opcao);
@@ -461,6 +495,7 @@ export default function Agendamento() {
           observacoes={observacoes}
           precoServico={precoServico}
           frete={frete}
+          freteCalculado={freteCalculado}
           calculandoFrete={calculandoFrete}
           total={total}
           erro={erro}
@@ -470,6 +505,7 @@ export default function Agendamento() {
           processandoAgendamento={processandoAgendamento}
           habilitado={
             formularioValido &&
+            recebeOnline &&
             !processandoAgendamento &&
             !aguardandoEntrega
           }

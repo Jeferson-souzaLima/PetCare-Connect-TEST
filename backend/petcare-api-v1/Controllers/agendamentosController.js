@@ -8,6 +8,7 @@ const { responderErroInterno, registrarErroInterno, responderErroDoServico } = r
 const { estornarVendaSePaga } = require('../Services/estornoService');
 const { podeAcessar, podeAcessarReferencia } = require('../utils/acessoRegistro');
 const { garantirLojaRecebeOnline } = require('../Services/cobrancaService');
+const { prepararBuscaEntrega } = require('../Services/buscaEntregaService');
 
 /** Agendamento feito pelo cliente exige que a loja receba pagamento online. */
 function exigirRecebimentoOnline(usuario, lojaId) {
@@ -37,12 +38,14 @@ function cancelarComEstorno(res, { id, statusAtual, novoStatus, contexto, mensag
         .catch((erro) => responderErroDoServico(res, erro, contexto, 'Não foi possível cancelar o agendamento.', { comMessage: true }));
 }
 
-function responderErroDeRecebimento(res, erro) {
+/** Erros antes da agenda: loja sem pagamento online (409) ou busca e entrega indisponível (4xx). */
+function responderErroAoPreparar(res, erro) {
     if (erro?.status === 409) {
         const mensagem = 'Esta loja ainda não está recebendo agendamentos com pagamento online.';
         return res.status(409).json({ message: mensagem, mensagem });
     }
-    return responderErroInterno(res, erro, 'agendamentosController.criarAgendamento: verificar recebimento da loja');
+    return responderErroDoServico(res, erro, 'agendamentosController.criarAgendamento: preparar agendamento',
+        'Não foi possível concluir o agendamento.', { comMessage: true });
 }
 
 /*
@@ -114,7 +117,10 @@ exports.criarAgendamento = (req, res) => {
 
         // 2?? Buscar configuração da agenda
         // Cliente só agenda em loja que recebe pagamento online (senão o horário fica preso).
-        exigirRecebimentoOnline(usuario, loja_id).then(() => AgendaConfig.getByLojaId(loja_id, (err, config) => {
+        // A busca e entrega (só do cliente) tem o valor calculado aqui.
+        exigirRecebimentoOnline(usuario, loja_id)
+            .then(() => (usuario.tipo === 'cliente' ? prepararBuscaEntrega(loja_id, req.body) : null))
+            .then((buscaEntrega) => AgendaConfig.getByLojaId(loja_id, (err, config) => {
 
             if (err) return responderErroInterno(res, err, "agendamentosController.criarAgendamento");
             if (!config) {
@@ -211,6 +217,7 @@ exports.criarAgendamento = (req, res) => {
                             novoAgendamento.cliente_id = usuario.id;
                             novoAgendamento.status = 'aguardando_pagamento';
                             novoAgendamento.criado_por = 'cliente';
+                            novoAgendamento.busca_entrega = buscaEntrega;
                         }
 
                         // Se for lojista criando manualmente
@@ -244,7 +251,7 @@ exports.criarAgendamento = (req, res) => {
 
             });
 
-        }), (erro) => responderErroDeRecebimento(res, erro));
+        }), (erro) => responderErroAoPreparar(res, erro));
 
     });
 
@@ -284,7 +291,8 @@ exports.getAgendamentosDoLojista = (req, res) => {
             SELECT
                 a.*,
                 s.nome AS servico_nome,
-                COALESCE(u.nome, a.cliente_nome_externo) AS cliente_nome
+                COALESCE(u.nome, a.cliente_nome_externo) AS cliente_nome,
+                COALESCE(u.telefone, a.cliente_telefone_externo) AS cliente_telefone
             FROM agendamentos a
             JOIN servicos s ON a.servico_id = s.id
             LEFT JOIN usuarios u ON a.cliente_id = u.id
@@ -735,6 +743,8 @@ exports.getMeusAgendamentos = (req, res) => {
             a.data_fim,
             a.status,
             a.observacoes,
+            a.busca_entrega,
+            a.valor_busca_entrega,
 
             s.id AS servico_id,
             s.nome AS servico_nome,
@@ -743,7 +753,10 @@ exports.getMeusAgendamentos = (req, res) => {
 
             l.id AS loja_id,
             l.nome_fantasia,
-            l.imagem AS loja_imagem
+            l.imagem AS loja_imagem,
+            l.endereco AS loja_endereco,
+            l.cidade AS loja_cidade,
+            l.uf AS loja_uf
 
         FROM agendamentos a
 
