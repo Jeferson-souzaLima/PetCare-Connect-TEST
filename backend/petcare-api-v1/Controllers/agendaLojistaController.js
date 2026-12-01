@@ -7,7 +7,7 @@ const { responderErroInterno, registrarErroInterno } = require('../utils/erroInt
 const { agoraNoHorarioDasLojas } = require('../utils/dataLocal');
 
 // ========================
-// Configura��o da Agenda
+// Configuração da Agenda
 // ========================
 
 exports.getConfig = (req, res) => {
@@ -15,7 +15,7 @@ exports.getConfig = (req, res) => {
 
     AgendaConfig.getByLojaId(loja_id, (err, config) => {
         if (err) return responderErroInterno(res, err, "agendaLojistaController.getConfig");
-        if (!config) return res.status(404).json({ message: 'Configura��o n�o encontrada.' });
+        if (!config) return res.status(404).json({ message: 'Configuração não encontrada.' });
         res.json(config);
     });
 };
@@ -24,7 +24,7 @@ exports.createOrUpdateConfig = (req, res) => {
     const loja_id = req.usuario.loja_id;
     const { capacidade_por_horario, dias_limite_agendamento, intervalo_minutos, trabalha_24h } = req.body;
 
-    if (!loja_id) return res.status(400).json({ message: 'ID da loja � obrigat�rio.' });
+    if (!loja_id) return res.status(400).json({ message: 'ID da loja é obrigatório.' });
 
     AgendaConfig.getByLojaId(loja_id, (err, existing) => {
         if (err) return responderErroInterno(res, err, "agendaLojistaController.createOrUpdateConfig");
@@ -35,13 +35,13 @@ exports.createOrUpdateConfig = (req, res) => {
             // Atualiza
             AgendaConfig.update(loja_id, data, (err) => {
                 if (err) return responderErroInterno(res, err, "agendaLojistaController.createOrUpdateConfig");
-                res.json({ message: 'Configura��o atualizada com sucesso.' });
+                res.json({ message: 'Configuração atualizada com sucesso.' });
             });
         } else {
             // Cria
             AgendaConfig.create(data, (err) => {
                 if (err) return responderErroInterno(res, err, "agendaLojistaController.createOrUpdateConfig");
-                res.status(201).json({ message: 'Configura��o criada com sucesso.' });
+                res.status(201).json({ message: 'Configuração criada com sucesso.' });
             });
         }
     });
@@ -71,7 +71,7 @@ exports.createDisponibilidade = (req, res) => {
     } = req.body;
 
     if (!loja_id || dia_semana === undefined || !hora_inicio || !hora_fim) {
-        return res.status(400).json({ message: 'Todos os campos s�o obrigat�rios.' });
+        return res.status(400).json({ message: 'Todos os campos são obrigatórios.' });
     }
 
     if (intervalo_inicio || intervalo_fim) {
@@ -151,7 +151,7 @@ exports.createBloqueio = (req, res) => {
 
     if (!loja_id || !data_inicio || !data_fim) {
         return res.status(400).json({
-            message: 'Campos obrigat�rios: data_inicio e data_fim.'
+            message: 'Campos obrigatórios: data_inicio e data_fim.'
         });
     }
 
@@ -190,7 +190,7 @@ exports.getHorariosDisponiveis = async (req, res) => {
 
         if (!servico_id || !data) {
             return res.status(400).json({
-                message: "Servi�o e data s�o obrigat�rios."
+                message: "Serviço e data são obrigatórios."
             });
         }
 
@@ -210,7 +210,7 @@ exports.getHorariosDisponiveis = async (req, res) => {
 
             if (!servico) {
                 return res.status(404).json({
-                    message: "Servi�o n�o encontrado."
+                    message: "Serviço não encontrado."
                 });
             }
 
@@ -224,7 +224,7 @@ exports.getHorariosDisponiveis = async (req, res) => {
 
             if (!config) {
                 return res.status(400).json({
-                    message: "Agenda n�o configurada para esta loja."
+                    message: "Agenda não configurada para esta loja."
                 });
             }
 
@@ -293,7 +293,7 @@ exports.getHorariosDisponiveis = async (req, res) => {
 
                 }
 
-                // Quantos agendamentos existem neste hor�rio
+                // Quantos agendamentos existem neste horário
                 const quantidade = agendamentos.filter(ag =>
                     new Date(ag.data_inicio).toTimeString().slice(0, 5) === horaStr
                 ).length;

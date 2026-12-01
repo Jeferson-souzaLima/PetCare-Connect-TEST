@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "@/services/api";
+import { formatarMoeda } from "@/utils/formatadores";
+import { CAMPO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { useAuth } from "../../hooks/useAuth";
 import { FaArrowLeft, FaPlus, FaEdit, FaTrash } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
@@ -110,8 +112,8 @@ export default function ServicosLojistaPage() {
         ativo: servico.ativo ? 0 : 1,
       });
       carregarServicos();
-    } catch {
-      alert("Erro ao atualizar status");
+    } catch (erro) {
+      alert(erro.response?.data?.message || erro.response?.data?.mensagem || "Erro ao atualizar status.");
     }
   };
 
@@ -170,7 +172,7 @@ export default function ServicosLojistaPage() {
                   {servico.nome}
                 </p>
                 <p className="text-sm text-gray-600">
-                  R$ {servico.preco} • {servico.duracao_min} min
+                  {formatarMoeda(servico.preco)} • {servico.duracao_min} min
                 </p>
                 <span
                   className={`text-xs font-semibold ${
@@ -204,7 +206,7 @@ export default function ServicosLojistaPage() {
 
       {/* MODAL */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 flex justify-center items-center">
+        <div className="fixed inset-0 z-50 bg-black/40 flex justify-center items-center p-4">
           <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-lg">
             <h2 className="text-xl font-bold mb-4 text-green-900">
               {servicoEditando ? "Editar Serviço" : "Novo Serviço"}
@@ -212,52 +214,68 @@ export default function ServicosLojistaPage() {
 
             <form onSubmit={salvarServico} className="space-y-4">
 
-              <input
-                type="text"
-                placeholder="Nome"
-                value={form.nome}
-                onChange={(e) =>
-                  setForm({ ...form, nome: e.target.value })
-                }
-                className="w-full border rounded-xl p-2"
-                required
-              />
+              <label className={ROTULO}>
+                Nome do serviço
+                <input
+                  type="text"
+                  placeholder="Ex.: Banho e tosa"
+                  value={form.nome}
+                  onChange={(e) =>
+                    setForm({ ...form, nome: e.target.value })
+                  }
+                  className={CAMPO}
+                  required
+                />
+              </label>
 
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="Preço"
-                value={form.preco}
-                onChange={(e) =>
-                  setForm({ ...form, preco: e.target.value })
-                }
-                className="w-full border rounded-xl p-2"
-                required
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <label className={ROTULO}>
+                  Preço (R$)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    inputMode="decimal"
+                    placeholder="49,90"
+                    value={form.preco}
+                    onChange={(e) =>
+                      setForm({ ...form, preco: e.target.value })
+                    }
+                    className={CAMPO}
+                    required
+                  />
+                </label>
 
-              <input
-                type="number"
-                min="1"
-                step="1"
-                placeholder="Duração (minutos)"
-                value={form.duracao_min}
-                onChange={(e) =>
-                  setForm({ ...form, duracao_min: e.target.value })
-                }
-                className="w-full border rounded-xl p-2"
-                required
-              />
+                <label className={ROTULO}>
+                  Duração (min)
+                  <input
+                    type="number"
+                    min="1"
+                    max="1440"
+                    step="1"
+                    placeholder="30"
+                    value={form.duracao_min}
+                    onChange={(e) =>
+                      setForm({ ...form, duracao_min: e.target.value })
+                    }
+                    className={CAMPO}
+                    required
+                  />
+                </label>
+              </div>
 
-              <textarea
-                placeholder="Descrição"
-                value={form.descricao}
-                onChange={(e) =>
-                  setForm({ ...form, descricao: e.target.value })
-                }
-                className="w-full border rounded-xl p-2"
-              />
+              <label className={ROTULO}>
+                Descrição
+                <textarea
+                  placeholder="Conte o que está incluído no serviço."
+                  value={form.descricao}
+                  onChange={(e) =>
+                    setForm({ ...form, descricao: e.target.value })
+                  }
+                  className={CAMPO}
+                  rows={3}
+                />
+              </label>
 
               <div className="flex justify-end gap-3">
                 <button

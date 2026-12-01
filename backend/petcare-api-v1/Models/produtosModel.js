@@ -482,11 +482,11 @@ exports.definirImagemPrincipal = (produtoId, imagemId, callback) => {
                         return db.rollback(() => callback(err));
                     }
 
-                    // Prote��o: nenhuma imagem correspondente foi encontrada.
+                    // Proteção: nenhuma imagem correspondente foi encontrada.
                     if (result.affectedRows === 0) {
                         return db.rollback(() => {
                             const erro = new Error(
-                                "Imagem n�o encontrada para este produto."
+                                "Imagem não encontrada para este produto."
                             );
 
                             erro.status = 404;
@@ -525,7 +525,7 @@ exports.deleteImagem = (imagemId, produtoId, callback) => {
 
 //
 // ===============================
-// FUN��O AUXILIAR
+// FUNÇÃO AUXILIAR
 // ===============================
 function agruparProdutos(results) {
 

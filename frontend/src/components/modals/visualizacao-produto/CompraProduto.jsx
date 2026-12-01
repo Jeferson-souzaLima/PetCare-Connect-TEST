@@ -6,7 +6,7 @@ import { AvisoLojaSemPagamento } from "@/components/loja/AvisoLojaSemPagamento";
 import { useCarrinho } from "@/context/CarrinhoContext";
 import { useAuth } from "@/hooks/useAuth";
 import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
-import { formatarMoeda } from "@/utils/formatadores";
+import { formatarMoeda, textoSemMarkdown } from "@/utils/formatadores";
 import { disponivel, itemDoCarrinho, quantidadeMaxima, textoEstoque } from "@/utils/produtoRapido";
 
 const BOTAO_QTD =
@@ -69,7 +69,7 @@ export function CompraProduto({ produto, tituloId, aoAdicionar, adicionado, aoFe
         {textoEstoque(produto)}
       </p>
 
-      {produto.descricao && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-pc-texto-suave">{produto.descricao}</p>}
+      {produto.descricao && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-pc-texto-suave">{textoSemMarkdown(produto.descricao)}</p>}
 
       <p className="mt-4 text-[2rem] font-bold leading-none text-pc-verde-900">{formatarMoeda(preco)}</p>
 

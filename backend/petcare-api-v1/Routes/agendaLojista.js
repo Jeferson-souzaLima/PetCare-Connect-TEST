@@ -3,11 +3,11 @@ const router = express.Router();
 const agendaLojistaController = require('../Controllers/agendaLojistaController');
 const authMiddleware = require('../middlewares/authMiddleware');
 
-// Middleware de autentica��o
+// Middleware de autenticação
 router.use(authMiddleware);
 
 // ========================
-// Configura��o da Agenda
+// Configuração da Agenda
 // ========================
 router.get('/config', agendaLojistaController.getConfig);
 router.post('/config', agendaLojistaController.createOrUpdateConfig);
@@ -18,7 +18,7 @@ router.post('/config', agendaLojistaController.createOrUpdateConfig);
 router.get('/disponibilidade', agendaLojistaController.getDisponibilidade);
 router.post('/disponibilidade', agendaLojistaController.createDisponibilidade);
 
-// ?? A rota espec�fica deve vir antes da rota din�mica
+// ?? A rota específica deve vir antes da rota dinâmica
 router.delete(
     '/disponibilidade/loja',
     agendaLojistaController.deleteDisponibilidadeByLoja

@@ -5,14 +5,14 @@ const upload = require('../middlewares/uploadMiddleware');
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
 
-// Produtos espec�ficos do lojista/distribuidoras
+// Produtos específicos do lojista/distribuidoras
 router.get('/meus', authMiddleware, authorizeRoles('lojista'), produtosController.listarMeusProdutos);
 router.get('/distribuidoras', authMiddleware, authorizeRoles('lojista'), produtosController.listarProdutosDistribuidoras);
 
-// Produtos de uma loja espec�fica (p�blico)
+// Produtos de uma loja específica (público)
 router.get('/loja/:id', produtosController.listarProdutosPorLoja);
 
-// CRUD p�blico/admin
+// CRUD público/admin
 router.get('/', produtosController.listarProdutos);
 router.get('/:id', produtosController.getProduto);
 

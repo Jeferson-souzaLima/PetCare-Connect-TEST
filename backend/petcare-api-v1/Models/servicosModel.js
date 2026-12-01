@@ -73,7 +73,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
 exports.getById = (id, callback) => {
     db.query('SELECT * FROM servicos WHERE id = ?', [id], (err, results) => {
         if (err) return callback(err);
-        callback(null, results[0]); // retorna s� 1 servi�o
+        callback(null, results[0]); // retorna só 1 serviço
     });
 };
 

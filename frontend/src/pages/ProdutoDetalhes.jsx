@@ -19,6 +19,7 @@ import { useCarrinho } from "../context/CarrinhoContext";
 import { Footer } from "../components/layout/Footer";
 import { itemDoCarrinho } from "../utils/produtoRapido";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
+import { textoSemMarkdown } from "../utils/formatadores";
 
 export default function ProdutoDetalhes() {
   const { id } = useParams();
@@ -31,7 +32,6 @@ export default function ProdutoDetalhes() {
   const [quantidade, setQuantidade] = useState(1);
   const [imagemAtiva, setImagemAtiva] = useState(0);
   const [mostrarMais, setMostrarMais] = useState(false);
-  const [toast, setToast] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -124,7 +124,7 @@ export default function ProdutoDetalhes() {
     }
   );
 
-  const descricao = produto.descricao || "";
+  const descricao = textoSemMarkdown(produto.descricao);
 
   const descricaoCurta =
     descricao.length > 180
@@ -151,16 +151,9 @@ export default function ProdutoDetalhes() {
     setQuantidade((atual) => atual + 1);
   }
 
+  // O aviso "adicionado ao carrinho" é o geral (AvisoCarrinho, na barra inferior).
   function handleAdicionarAoCarrinho() {
-    const entrou = adicionarItem(itemDoCarrinho(produto, quantidade));
-
-    if (!entrou) return;
-
-    setToast(true);
-
-    setTimeout(() => {
-      setToast(false);
-    }, 2500);
+    adicionarItem(itemDoCarrinho(produto, quantidade));
   }
 
   function handleComprarAgora() {
@@ -470,16 +463,6 @@ export default function ProdutoDetalhes() {
       </main>
 
       <Footer />
-
-      {/* TOAST */}
-      {toast && (
-        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[60]">
-          <div className="flex items-center gap-3 bg-[#0E5617] text-white px-5 py-3.5 rounded-xl shadow-xl text-sm font-semibold whitespace-nowrap">
-            <ShoppingCart className="w-5 h-5" />
-            Produto adicionado ao carrinho
-          </div>
-        </div>
-      )}
     </div>
   );
 }

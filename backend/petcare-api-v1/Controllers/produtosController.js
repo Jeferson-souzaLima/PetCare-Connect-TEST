@@ -4,6 +4,7 @@ const produtosModel = require('../Models/produtosModel');
 const r2Storage = require('../Services/r2Storage');
 const { adicionarImagensAoProduto } = require('../Services/imagensCatalogoService');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
+const { validarProduto } = require('../utils/validarCatalogo');
 const { filtrosProdutos } = require('../utils/filtrosCatalogo');
 
 
@@ -52,8 +53,8 @@ exports.listarProdutos = (req, res) => {
 
 //
 // ===============================
-// BUSCAR PRODUTO POR ID (P�BLICO)
-// Cliente s� v� se estiver ativo
+// BUSCAR PRODUTO POR ID (PÚBLICO)
+// Cliente só vê se estiver ativo
 // ===============================
 exports.getProduto = (req, res) => {
     const id = req.params.id;
@@ -61,12 +62,12 @@ exports.getProduto = (req, res) => {
     produtosModel.getById(id, (err, produto) => {
         if (err) return responderErroInterno(res, err, "produtosController.getProduto");
         if (!produto) {
-            return res.status(404).json({ mensagem: 'Produto n�o encontrado.' });
+            return res.status(404).json({ mensagem: 'Produto não encontrado.' });
         }
 
-        // Se n�o estiver ativo, cliente n�o pode ver
+        // Se não estiver ativo, cliente não pode ver
         if (produto.ativo !== 1) {
-            return res.status(404).json({ mensagem: 'Produto n�o dispon�vel.' });
+            return res.status(404).json({ mensagem: 'Produto não disponível.' });
         }
 
         res.json(produto);
@@ -82,13 +83,14 @@ exports.criarProduto = (req, res) => {
     const loja_id = req.usuario.loja_id;
 
     if (!loja_id) {
-        return res.status(403).json({ mensagem: 'Loja n�o identificada.' });
+        return res.status(403).json({ mensagem: 'Loja não identificada.' });
     }
 
     const { nome, descricao, preco, estoque, ativo } = req.body;
 
-    if (!nome || !preco) {
-        return res.status(400).json({ mensagem: 'Nome e pre�o s�o obrigat�rios.' });
+    const problema = validarProduto(req.body);
+    if (problema) {
+        return res.status(400).json({ mensagem: problema });
     }
 
     const novoProduto = {
@@ -112,22 +114,27 @@ exports.criarProduto = (req, res) => {
 
 //
 // ===============================
-// ATUALIZAR PRODUTO (S� DONO)
+// ATUALIZAR PRODUTO (SÓ DONO)
 // ===============================
 exports.atualizarProduto = (req, res) => {
 
     const produtoId = req.params.id;
     const loja_id = req.usuario.loja_id;
 
+    const problema = validarProduto(req.body);
+    if (problema) {
+        return res.status(400).json({ mensagem: problema });
+    }
+
     produtosModel.getById(produtoId, (err, produto) => {
 
         if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
         if (!produto) {
-            return res.status(404).json({ mensagem: 'Produto n�o encontrado.' });
+            return res.status(404).json({ mensagem: 'Produto não encontrado.' });
         }
 
         if (produto.loja_id !== loja_id) {
-            return res.status(403).json({ mensagem: 'Voc� n�o pode alterar este produto.' });
+            return res.status(403).json({ mensagem: 'Você não pode alterar este produto.' });
         }
 
         produtosModel.update(produtoId, req.body, (err) => {
@@ -140,7 +147,7 @@ exports.atualizarProduto = (req, res) => {
 
 //
 // ===============================
-// DELETAR PRODUTO (S� DONO)
+// DELETAR PRODUTO (SÓ DONO)
 // ===============================
 exports.deletarProduto = (req, res) => {
 
@@ -151,11 +158,11 @@ exports.deletarProduto = (req, res) => {
 
         if (err) return responderErroInterno(res, err, "produtosController.deletarProduto");
         if (!produto) {
-            return res.status(404).json({ mensagem: 'Produto n�o encontrado.' });
+            return res.status(404).json({ mensagem: 'Produto não encontrado.' });
         }
 
         if (produto.loja_id !== lojaId) {
-            return res.status(403).json({ mensagem: 'Voc� n�o pode deletar este produto.' });
+            return res.status(403).json({ mensagem: 'Você não pode deletar este produto.' });
         }
 
         produtosModel.delete(produtoId, (err) => {
@@ -168,7 +175,7 @@ exports.deletarProduto = (req, res) => {
 
 //
 // ===============================
-// UPLOAD DE IMAGENS (S� DONO)
+// UPLOAD DE IMAGENS (SÓ DONO)
 // ===============================
 exports.uploadImagensProduto = async (req, res) => {
 
@@ -182,11 +189,11 @@ exports.uploadImagensProduto = async (req, res) => {
             return res.status(500).json({ mensagem: 'Não foi possível validar o produto.' });
         }
         if (!produto) {
-            return res.status(404).json({ mensagem: 'Produto n�o encontrado.' });
+            return res.status(404).json({ mensagem: 'Produto não encontrado.' });
         }
 
         if (produto.loja_id !== lojaId) {
-            return res.status(403).json({ mensagem: 'Voc� n�o pode alterar imagens deste produto.' });
+            return res.status(403).json({ mensagem: 'Você não pode alterar imagens deste produto.' });
         }
 
         if (!req.files || req.files.length === 0) {
@@ -204,7 +211,7 @@ exports.uploadImagensProduto = async (req, res) => {
 
 //
 // ===============================
-// DEFINIR IMAGEM PRINCIPAL (S� DONO)
+// DEFINIR IMAGEM PRINCIPAL (SÓ DONO)
 // ===============================
 exports.definirImagemPrincipal = (req, res) => {
 
@@ -221,14 +228,14 @@ exports.definirImagemPrincipal = (req, res) => {
 
         if (!produto) {
             return res.status(404).json({
-                mensagem: 'Produto n�o encontrado.'
+                mensagem: 'Produto não encontrado.'
             });
         }
 
         // 2) Valida se o produto pertence ao lojista
         if (produto.loja_id !== lojaId) {
             return res.status(403).json({
-                mensagem: 'Voc� n�o pode alterar imagens deste produto.'
+                mensagem: 'Você não pode alterar imagens deste produto.'
             });
         }
 
@@ -244,18 +251,18 @@ exports.definirImagemPrincipal = (req, res) => {
 
                 if (!imagem) {
                     return res.status(404).json({
-                        mensagem: 'Imagem n�o encontrada para este produto.'
+                        mensagem: 'Imagem não encontrada para este produto.'
                     });
                 }
 
-                // 4) Se j� for principal, n�o precisa executar UPDATE
+                // 4) Se já for principal, não precisa executar UPDATE
                 if (imagem.principal === 1) {
                     return res.status(200).json({
-                        mensagem: 'Esta imagem j� � a principal.'
+                        mensagem: 'Esta imagem já é a principal.'
                     });
                 }
 
-                // 5) Executa troca at�mica da principal
+                // 5) Executa troca atômica da principal
                 produtosModel.definirImagemPrincipal(
                     produtoId,
                     imagemId,
@@ -277,7 +284,7 @@ exports.definirImagemPrincipal = (req, res) => {
 
 //
 // ===============================
-// DELETAR IMAGEM DO PRODUTO (S� DONO)
+// DELETAR IMAGEM DO PRODUTO (SÓ DONO)
 // ===============================
 exports.deletarImagemProduto = (req, res) => {
 
@@ -292,14 +299,14 @@ exports.deletarImagemProduto = (req, res) => {
 
         if (!produto) {
             return res.status(404).json({
-                mensagem: 'Produto n�o encontrado.'
+                mensagem: 'Produto não encontrado.'
             });
         }
 
         // 2) Confirma que o produto pertence ao lojista
         if (produto.loja_id !== lojaId) {
             return res.status(403).json({
-                mensagem: 'Voc� n�o pode alterar imagens deste produto.'
+                mensagem: 'Você não pode alterar imagens deste produto.'
             });
         }
 
@@ -315,7 +322,7 @@ exports.deletarImagemProduto = (req, res) => {
 
                 if (!imagem) {
                     return res.status(404).json({
-                        mensagem: 'Imagem n�o encontrada para este produto.'
+                        mensagem: 'Imagem não encontrada para este produto.'
                     });
                 }
 
@@ -335,7 +342,7 @@ exports.deletarImagemProduto = (req, res) => {
                             });
                         }
 
-                        // 5) Fun��o que efetivamente exclui a imagem
+                        // 5) Função que efetivamente exclui a imagem
                         const excluirImagem = () => {
 
                             produtosModel.deleteImagem(
@@ -349,11 +356,11 @@ exports.deletarImagemProduto = (req, res) => {
 
                                     if (result.affectedRows === 0) {
                                         return res.status(404).json({
-                                            mensagem: 'Imagem n�o encontrada.'
+                                            mensagem: 'Imagem não encontrada.'
                                         });
                                     }
 
-                                    // Converte /uploads/arquivo.jpg em caminho f�sico do projeto
+                                    // Converte /uploads/arquivo.jpg em caminho físico do projeto
                                     const storageTarget = r2Storage.getStorageTarget(imagem.caminho);
                                     if (storageTarget?.type === 'r2') {
                                         r2Storage.deleteByKey(storageTarget.key)
@@ -370,15 +377,15 @@ exports.deletarImagemProduto = (req, res) => {
                                     }
                                     const caminhoFisico = path.join(__dirname, '..', 'uploads', storageTarget.filename);
 
-                                    // Remove o arquivo f�sico
+                                    // Remove o arquivo físico
                                     fs.unlink(caminhoFisico, (err) => {
 
                                         if (err && err.code !== 'ENOENT') {
-                                            // O registro j� foi exclu�do do banco.
-                                            // N�o retornamos erro ao cliente para n�o informar
-                                            // que a exclus�o falhou quando ela j� ocorreu no banco.
+                                            // O registro já foi excluído do banco.
+                                            // Não retornamos erro ao cliente para não informar
+                                            // que a exclusão falhou quando ela já ocorreu no banco.
                                             console.error(
-                                                'Erro ao remover arquivo f�sico da imagem:',
+                                                'Erro ao remover arquivo físico da imagem:',
                                                 err.code || 'LOCAL_FILE_ERROR'
                                             );
                                         }
@@ -426,7 +433,7 @@ exports.listarMeusProdutos = (req, res) => {
     const lojaId = req.usuario.loja_id;
 
     if (!lojaId) {
-        return res.status(403).json({ mensagem: 'Loja n�o identificada.' });
+        return res.status(403).json({ mensagem: 'Loja não identificada.' });
     }
 
     produtosModel.getByLojaId(lojaId, (err, produtos) => {
@@ -437,8 +444,8 @@ exports.listarMeusProdutos = (req, res) => {
 
 //
 // ===============================
-// LISTAR PRODUTOS DE UMA LOJA (P�BLICO)
-// Cliente s� v� ativos
+// LISTAR PRODUTOS DE UMA LOJA (PÚBLICO)
+// Cliente só vê ativos
 // ===============================
 exports.listarProdutosPorLoja = (req, res) => {
 

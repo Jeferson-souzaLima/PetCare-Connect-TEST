@@ -500,7 +500,7 @@ export default function AgendaLojistaPage() {
                   <option value="">Selecione um serviço</option>
                   {servicos.map((servico) => (
                     <option key={servico.id} value={servico.id}>
-                      {servico.nome} - R$ {servico.preco}
+                      {servico.nome} - {formatarMoeda(servico.preco)}
                     </option>
                   ))}
                 </select>

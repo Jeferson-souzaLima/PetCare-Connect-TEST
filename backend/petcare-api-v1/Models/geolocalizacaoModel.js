@@ -86,8 +86,6 @@ exports.buscarLojas = (
                     uf,
                     endereco,
                     imagem,
-                    latitude,
-                    longitude,
 
                     (
                         6371 *

@@ -1,6 +1,8 @@
 import { getMediaUrl, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { useEffect, useState } from "react";
 import api from "@/services/api";
+import { formatarMoeda } from "@/utils/formatadores";
+import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { useAuth } from "../../hooks/useAuth";
 import { FaArrowLeft, FaPlus, FaEdit, FaTrash, FaImage } from "react-icons/fa"; 
 import { useNavigate } from "react-router-dom";
@@ -210,8 +212,8 @@ export default function ProdutosLojistaPage() {
       });
 
       carregarProdutos();
-    } catch {
-      alert("Erro ao atualizar status");
+    } catch (erro) {
+      alert(mensagemDoErro(erro));
     }
   };
 
@@ -275,7 +277,7 @@ export default function ProdutosLojistaPage() {
                 <div>
                   <p className="font-semibold text-green-900">{produto.nome}</p>
                   <p className="text-sm text-gray-600">
-                    R$ {produto.preco} • {produto.estoque} em estoque
+                    {formatarMoeda(produto.preco)} • {produto.estoque} em estoque
                   </p>
                   <span
                     className={`text-xs font-semibold ${
@@ -286,6 +288,12 @@ export default function ProdutosLojistaPage() {
                   >
                     {produto.ativo ? "Ativo" : "Inativo"}
                   </span>
+                  {/* Ativo e sem estoque: aparece na vitrine como esgotado. */}
+                  {produto.ativo && Number(produto.estoque) <= 0 && (
+                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                      Sem estoque
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -310,50 +318,65 @@ export default function ProdutosLojistaPage() {
 
       {/* MODAL */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 flex justify-center items-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/40 flex justify-center items-center p-4">
           <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-lg">
             <h2 className="text-xl font-bold mb-4 text-green-900">
               {produtoEditando ? "Editar Produto" : "Novo Produto"}
             </h2>
 
             <form onSubmit={salvarProduto} className="space-y-4">
-              <input
-                type="text"
-                placeholder="Nome"
-                value={form.nome}
-                onChange={(e) => setForm({ ...form, nome: e.target.value })}
-                className="w-full border rounded-xl p-2"
-                required
-              />
+              <label className={ROTULO}>
+                Nome do produto
+                <input
+                  type="text"
+                  placeholder="Ex.: Ração Premium 15 kg"
+                  value={form.nome}
+                  onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                  className={CAMPO}
+                  required
+                />
+              </label>
 
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="Preço"
-                value={form.preco}
-                onChange={(e) => setForm({ ...form, preco: e.target.value })}
-                className="w-full border rounded-xl p-2"
-                required
-              />
+              <div className="grid grid-cols-2 gap-3">
+                <label className={ROTULO}>
+                  Preço (R$)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    inputMode="decimal"
+                    placeholder="12,90"
+                    value={form.preco}
+                    onChange={(e) => setForm({ ...form, preco: e.target.value })}
+                    className={CAMPO}
+                    required
+                  />
+                </label>
 
-              <input
-                type="number"
-                min="0"
-                step="1"
-                placeholder="Estoque"
-                value={form.estoque}
-                onChange={(e) => setForm({ ...form, estoque: e.target.value })}
-                className="w-full border rounded-xl p-2"
-              />
+                <label className={ROTULO}>
+                  Estoque
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="0"
+                    value={form.estoque}
+                    onChange={(e) => setForm({ ...form, estoque: e.target.value })}
+                    className={CAMPO}
+                  />
+                </label>
+              </div>
 
-              <textarea
-                placeholder="Descrição"
-                value={form.descricao}
-                onChange={(e) => setForm({ ...form, descricao: e.target.value })}
-                className="w-full border rounded-xl p-2"
-              />
+              <label className={ROTULO}>
+                Descrição
+                <textarea
+                  placeholder="Conte o que o cliente precisa saber sobre o produto."
+                  value={form.descricao}
+                  onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+                  className={CAMPO}
+                  rows={3}
+                />
+              </label>
 
               {/* IMAGEM */}
               <div>
@@ -365,6 +388,7 @@ export default function ProdutosLojistaPage() {
                   type="file"
                   accept="image/*"
                   multiple
+                  aria-label="Escolher imagens do produto"
                   onChange={(e) => {
                     const files = Array.from(e.target.files);
 
@@ -376,7 +400,7 @@ export default function ProdutosLojistaPage() {
 
                     setPreviews(novasPreviews);
                   }}
-                  className="w-full"
+                  className={CAMPO_ARQUIVO}
                 />
 
                 {produtoEditando && imagensExistentes.length > 0 && (

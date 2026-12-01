@@ -148,17 +148,8 @@ export function ProductCard({
         </div>
       </article>
 
+      {/* O aviso "adicionado ao carrinho" é o geral (AvisoCarrinho); aqui só o ícone muda. */}
       {rapida.produtoId && <VisualizacaoRapidaProduto produtoId={rapida.produtoId} aoFechar={rapida.fechar} />}
-
-      {/* Feedback */}
-      {adicionado && (
-        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[60]">
-          <div className="flex items-center gap-3 bg-[#0E5617] text-white px-5 py-3.5 rounded-xl shadow-xl text-sm font-semibold whitespace-nowrap">
-            <ShoppingCart className="w-5 h-5" />
-            Produto adicionado ao carrinho
-          </div>
-        </div>
-      )}
     </>
   );
 }

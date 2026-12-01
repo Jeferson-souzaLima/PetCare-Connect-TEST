@@ -26,7 +26,7 @@ router.get('/loja', authMiddleware, authorizeRoles('lojista'), pedidosController
 // Atualizar status do pedido
 router.put('/:id/status', authMiddleware, authorizeRoles('lojista'), pedidosController.updateStatus);
 
-// Relat�rio da loja
+// Relatório da loja
 router.get('/relatorio', authMiddleware, authorizeRoles('lojista'), pedidosController.relatorioPedidos);
 
 // ===============================

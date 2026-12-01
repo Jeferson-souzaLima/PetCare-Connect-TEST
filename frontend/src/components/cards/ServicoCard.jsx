@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { FavoriteButton } from "../ui/FavoriteButton";
 import { ImagemSite } from "../ui/ImagemSite";
 import { imagemPadraoServico } from "@/utils/servicos";
+import { formatarMoeda } from "@/utils/formatadores";
 
 export function ServicoCard({
   servico,
@@ -95,7 +96,7 @@ export function ServicoCard({
           </span>
 
           <span className="font-bold text-[#0E5617]">
-            R$ {Number(servico.preco).toFixed(2)}
+            {formatarMoeda(servico.preco)}
           </span>
 
         </div>
