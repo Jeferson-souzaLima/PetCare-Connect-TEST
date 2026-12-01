@@ -29,6 +29,19 @@ async function obterCoordenadas(loja) {
 
 }
 
+const AVISO_SEM_LOCALIZACAO =
+    'Não encontramos o endereço da loja no mapa, então a entrega e a busca e entrega ficam indisponíveis para os clientes. Confira rua, número, cidade e CEP e salve de novo.';
+
+/** Resposta do salvamento: avisa quando a entrega foi ativada mas a loja não foi localizada no mapa. */
+function respostaDoSalvamento(mensagem, loja, coordenadas) {
+    const localizada = coordenadas.latitude != null && coordenadas.longitude != null;
+    return {
+        mensagem,
+        loja: { ...loja, localizada },
+        ...(loja.entrega_ativa && !localizada ? { aviso: AVISO_SEM_LOCALIZACAO } : {})
+    };
+}
+
 exports.buscarMinhaLoja = (req, res) => {
     buscarPorUsuario(req.usuario.id, (err, lojas) => {
         if (err) return res.status(500).json({ mensagem: 'Erro ao buscar os dados da loja.' });
@@ -80,7 +93,7 @@ exports.criarMinhaLoja = async (req, res) => {
         ];
         db.query(sql, values, (insertErr, result) => {
             if (insertErr) return res.status(500).json({ mensagem: 'Erro ao criar a loja.' });
-            return res.status(201).json({ mensagem: 'Dados da loja salvos com sucesso.', loja: { id: result.insertId, ...loja } });
+            return res.status(201).json(respostaDoSalvamento('Dados da loja salvos com sucesso.', { id: result.insertId, ...loja }, coordenadas));
         });
     });
 };
@@ -126,7 +139,7 @@ exports.atualizarMinhaLoja = async (req, res) => {
     db.query(sql, values, (err, result) => {
         if (err) return res.status(500).json({ mensagem: 'Erro ao atualizar a loja.' });
         if (!result.affectedRows) return res.status(404).json({ mensagem: 'Nenhuma loja cadastrada para este usuário.' });
-        return res.json({ mensagem: 'Dados da loja atualizados com sucesso.', loja });
+        return res.json(respostaDoSalvamento('Dados da loja atualizados com sucesso.', loja, coordenadas));
     });
 };
 

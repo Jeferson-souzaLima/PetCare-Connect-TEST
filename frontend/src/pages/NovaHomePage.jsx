@@ -7,6 +7,7 @@ import { HomeHeader } from "@/components/home/HomeHeader";
 import { BarraInferiorCliente } from "@/components/navigation/BarraInferiorCliente";
 import { HomeSidebar } from "@/components/home/HomeSidebar";
 import { SecoesConteudoHome } from "@/components/home/SecoesConteudoHome";
+import { FeedHome } from "@/components/home/FeedHome";
 import { useAuth } from "@/hooks/useAuth";
 import { useResumoCliente } from "@/hooks/useResumoCliente";
 
@@ -50,6 +51,7 @@ export default function NovaHomePage() {
             <AtalhosCategorias />
             <CardsDestaque />
             <SecoesConteudoHome logado={Boolean(usuario)} />
+            <FeedHome logado={Boolean(usuario)} />
           </div>
 
           <HomeAside resumo={resumo} logado={usuario?.tipo === "cliente"} />

@@ -1,4 +1,5 @@
 const db = require('../db');
+const { entregaDisponivelSql } = require('../utils/entregaLoja');
 
 //
 // ===============================
@@ -192,7 +193,7 @@ exports.getById = (id, callback) => {
             l.id AS loja_id,
             l.nome_fantasia AS loja_nome,
             l.imagem AS loja_logo,
-            l.entrega_ativa AS loja_entrega_ativa,
+            ${entregaDisponivelSql('l.')} AS loja_entrega_ativa,
             EXISTS (SELECT 1 FROM lojas_mercadopago mp WHERE mp.loja_id = l.id) AS loja_recebe_online,
 
             pi.id AS imagem_id,

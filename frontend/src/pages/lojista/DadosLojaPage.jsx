@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { buscarMinhaLoja, salvarMinhaLoja, enviarImagemMinhaLoja } from "../../services/lojaService";
 import RecebimentosMercadoPago from "@/components/perfil/RecebimentosMercadoPago";
+import { ConfiguracaoEntrega } from "@/components/lojista/ConfiguracaoEntrega";
 import { prepararImagem } from "@/utils/prepararImagem";
 
 const initialForm = {
@@ -126,12 +127,16 @@ export default function DadosLojaPage() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
+  const [aviso, setAviso] = useState("");
+  // A loja foi achada no mapa (tem coordenadas): sem isso a entrega não aparece para os clientes.
+  const [localizada, setLocalizada] = useState(true);
 
   useEffect(() => {
     buscarMinhaLoja(token).then((loja) => {
       setForm({ ...initialForm, ...loja });
       setImagemAtual(loja.imagem || "");
       setLojaExiste(true);
+      setLocalizada(loja.latitude != null && loja.longitude != null);
     }).catch((requestError) => {
       if (requestError.response?.status !== 404) setErro(requestError.response?.data?.mensagem || "Não foi possível carregar os dados da loja.");
     }).finally(() => setCarregando(false));
@@ -182,6 +187,7 @@ export default function DadosLojaPage() {
 
   setErro("");
   setSucesso("");
+  setAviso("");
 
   // ===============================
   // VALIDAÇÃO DO FORMULÁRIO
@@ -212,6 +218,8 @@ export default function DadosLojaPage() {
     );
 
     setLojaExiste(true);
+    setLocalizada(Boolean(result.loja?.localizada));
+    setAviso(result.aviso || "");
 
     if (imagem) {
 
@@ -258,6 +266,7 @@ export default function DadosLojaPage() {
     <form onSubmit={salvar} className="space-y-6 p-4 sm:p-6">
       {erro && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{erro}</p>}
       {sucesso && <p className="rounded-xl bg-green-50 p-4 text-sm text-green-800">{sucesso}</p>}
+      {aviso && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{aviso}</p>}
 
       <Section icon={<FaBuilding />} title="Identificação">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -339,13 +348,7 @@ export default function DadosLojaPage() {
        <label className="mt-5 block text-sm font-semibold text-gray-700">Descrição<textarea name="descricao" value={form.descricao || ""} onChange={atualizarCampo} rows={5} maxLength={1000} className="mt-2 w-full rounded-xl border p-3 font-normal focus:outline-none focus:ring-2 focus:ring-green-900" placeholder="Conte aos clientes sobre sua loja, especialidades e diferenciais." /></label></Section>
 
       <Section icon={<FaMapMarkerAlt />} title="Entrega">
-        <label className="flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" name="entrega_ativa" checked={Boolean(form.entrega_ativa)} onChange={(event) => setForm((current) => ({ ...current, entrega_ativa: event.target.checked }))} /> Oferecer entrega</label>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Taxa fixa (R$)" name="taxa_entrega_fixa" type="number" inputMode="decimal" value={form.taxa_entrega_fixa} onChange={atualizarCampo} />
-          <Field label="Valor por km (R$)" name="taxa_entrega_por_km" type="number" inputMode="decimal" value={form.taxa_entrega_por_km} onChange={atualizarCampo} />
-          <Field label="Raio máximo (km)" name="raio_entrega_km" type="number" inputMode="decimal" value={form.raio_entrega_km} onChange={atualizarCampo} />
-        </div>
-        <p className="mt-3 text-xs text-gray-500">O frete usa a distância em linha reta entre a loja e o endereço do cliente.</p>
+        <ConfiguracaoEntrega form={form} setForm={setForm} localizada={localizada} />
       </Section>
       
       <Section icon={<FaImage />} title="Imagem da loja">

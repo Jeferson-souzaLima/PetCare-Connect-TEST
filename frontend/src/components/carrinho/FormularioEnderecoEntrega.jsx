@@ -1,8 +1,6 @@
-import { Check, LocateFixed, Save, Search } from "lucide-react";
+import { Check, Save, Search } from "lucide-react";
 
-import BotaoLocalizacaoAtual from "../ui/BotaoLocalizacaoAtual";
-
-/** Formulário de endereço de entrega, com busca de CEP, localização e opção de salvar no perfil. */
+/** Formulário de endereço de entrega, com busca de CEP e opção de salvar no perfil. */
 export default function FormularioEnderecoEntrega({
   possuiEnderecoPerfil,
   endereco,
@@ -10,10 +8,6 @@ export default function FormularioEnderecoEntrega({
   buscarCep,
   buscandoCep,
   erroEndereco,
-  coordenadasEntrega,
-  usandoLocalizacao,
-  usarLocalizacaoAtual,
-  mensagemLocalizacao,
   salvarNoPerfil,
   setSalvarNoPerfil,
   aplicarEndereco,
@@ -188,43 +182,6 @@ export default function FormularioEnderecoEntrega({
           {erroEndereco}
         </p>
       )}
-
-      {/* LOCALIZAÇÃO */}
-      <div className="mt-5 rounded-2xl border border-gray-200 bg-gray-50 p-4">
-        <div className="flex items-start gap-3">
-          <LocateFixed className="w-5 h-5 text-[#0E5617] mt-0.5 shrink-0" />
-
-          <div>
-            <p className="font-semibold text-gray-800">
-              Localização da entrega
-            </p>
-
-            <p className="text-sm text-gray-600 mt-1">
-              Podemos usar sua localização atual para calcular
-              a distância da entrega.
-            </p>
-          </div>
-        </div>
-
-        <BotaoLocalizacaoAtual
-          onClick={usarLocalizacaoAtual}
-          carregando={usandoLocalizacao}
-          className="mt-3 w-full sm:w-auto border-gray-300"
-        />
-
-        {coordenadasEntrega && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-green-700">
-            <Check className="w-4 h-4" />
-            Localização definida para esta entrega.
-          </p>
-        )}
-
-        {mensagemLocalizacao && (
-          <p className="mt-2 text-sm text-green-700">
-            {mensagemLocalizacao}
-          </p>
-        )}
-      </div>
 
       {/* SALVAR NO PERFIL */}
       <label className="mt-5 flex items-start gap-3 cursor-pointer">

@@ -12,8 +12,10 @@ import DadosContato from "../components/carrinho/DadosContato";
 import EnderecoEntrega from "../components/carrinho/EnderecoEntrega";
 import AvisoPagamento from "../components/carrinho/AvisoPagamento";
 import ResumoPedido from "../components/carrinho/ResumoPedido";
+import { LocalDoFrete } from "../components/entrega/LocalDoFrete";
+import { useEntregaDaLoja } from "../hooks/useEntregaDaLoja";
+import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import api from "../services/api";
-import { calcularFrete as calcularFreteApi } from "../services/freteService";
 import {
   enderecoEstaCompleto,
   extrairEndereco,
@@ -21,7 +23,6 @@ import {
   validarEnderecoNormalizado,
 } from "../utils/endereco";
 import { formatarMoeda } from "../utils/formatadores";
-import { obterLocalizacaoAtual } from "../utils/localizacao";
 
 export default function CarrinhoPage() {
   const navigate = useNavigate();
@@ -44,7 +45,8 @@ export default function CarrinhoPage() {
 
   const [endereco, setEndereco] = useState(extrairEndereco(usuario));
 
-  const [coordenadasEntrega, setCoordenadasEntrega] = useState(
+  // Coordenadas do endereço salvo na conta: usadas no frete quando não há local definido no app.
+  const [coordenadasConta, setCoordenadasConta] = useState(
     usuario?.latitude && usuario?.longitude
       ? {
           latitude: Number(usuario.latitude),
@@ -57,18 +59,24 @@ export default function CarrinhoPage() {
   const [salvarNoPerfil, setSalvarNoPerfil] = useState(false);
 
   const [buscandoCep, setBuscandoCep] = useState(false);
-  const [usandoLocalizacao, setUsandoLocalizacao] = useState(false);
-  const [mensagemLocalizacao, setMensagemLocalizacao] = useState("");
 
   const [erro, setErro] = useState("");
   const [erroEndereco, setErroEndereco] = useState("");
 
-  const [frete, setFrete] = useState(0);
-  const [, setDistanciaEntrega] = useState(null);
-  const [calculandoFrete, setCalculandoFrete] = useState(false);
-
   const [finalizando, setFinalizando] = useState(false);
   const [salvandoEndereco, setSalvandoEndereco] = useState(false);
+
+  const entregaDisponivel = useEntregaDaLoja(carrinho.loja_id);
+  const frete = useFreteEntrega({
+    lojaId: carrinho.loja_id,
+    ativo: retirada === "entrega" && entregaDisponivel,
+    coordenadasConta,
+  });
+
+  // Loja que não entrega: a forma de receber volta para a retirada.
+  useEffect(() => {
+    if (!entregaDisponivel && retirada === "entrega") setRetirada("retirada");
+  }, [entregaDisponivel, retirada, setRetirada]);
 
   /*
    * Carrega os dados mais recentes do perfil.
@@ -100,7 +108,7 @@ export default function CarrinhoPage() {
         setEndereco(extrairEndereco(perfil));
 
         if (perfil.latitude && perfil.longitude) {
-          setCoordenadasEntrega({
+          setCoordenadasConta({
             latitude: Number(perfil.latitude),
             longitude: Number(perfil.longitude),
           });
@@ -145,7 +153,7 @@ export default function CarrinhoPage() {
 
   const totalComFrete =
     Number(carrinho.total || 0) +
-    (retirada === "entrega" ? Number(frete || 0) : 0);
+    (retirada === "entrega" && frete.pronto ? Number(frete.frete) : 0);
 
   const totalComFreteFormatado = formatarMoeda(totalComFrete);
 
@@ -202,32 +210,8 @@ export default function CarrinhoPage() {
   }
 
   /*
-   * Usa a localização atual para esta entrega.
-   */
-  async function usarLocalizacaoAtual() {
-    setUsandoLocalizacao(true);
-    setErro("");
-    setMensagemLocalizacao("");
-
-    try {
-      const coordenadas = await obterLocalizacaoAtual();
-
-      setCoordenadasEntrega(coordenadas);
-
-      setMensagemLocalizacao(
-        "Localização atual definida para esta entrega."
-      );
-    } catch {
-      setErro(
-        "Não foi possível obter sua localização. Permita o acesso à localização no navegador."
-      );
-    } finally {
-      setUsandoLocalizacao(false);
-    }
-  }
-
-  /*
    * Salva o endereço no perfil quando o usuário optar por isso.
+   * As coordenadas do novo endereço são achadas no mapa pela API.
    */
   async function aplicarEndereco() {
     setErro("");
@@ -241,19 +225,9 @@ export default function CarrinhoPage() {
       setSalvandoEndereco(true);
 
       try {
-        const dadosParaSalvar = {
-          ...enderecoNormalizado,
-          ...(coordenadasEntrega
-            ? {
-                latitude: coordenadasEntrega.latitude,
-                longitude: coordenadasEntrega.longitude,
-              }
-            : {}),
-        };
-
         const { data } = await api.put(
           "/usuarios/me",
-          dadosParaSalvar,
+          enderecoNormalizado,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -261,8 +235,12 @@ export default function CarrinhoPage() {
           }
         );
 
-        atualizarUsuario(
-          data.usuario || data || dadosParaSalvar
+        const perfil = data.usuario || data || enderecoNormalizado;
+        atualizarUsuario(perfil);
+        setCoordenadasConta(
+          perfil.latitude != null && perfil.longitude != null
+            ? { latitude: Number(perfil.latitude), longitude: Number(perfil.longitude) }
+            : null
         );
       } catch (requestError) {
         setErro(
@@ -278,7 +256,6 @@ export default function CarrinhoPage() {
     }
 
     setEditandoEndereco(false);
-    setMensagemLocalizacao("");
   }
 
   function cancelarEdicaoEndereco() {
@@ -288,59 +265,6 @@ export default function CarrinhoPage() {
 
     setEndereco(extrairEndereco(usuario));
   }
-
-  const latitudeEntrega = coordenadasEntrega?.latitude;
-  const longitudeEntrega = coordenadasEntrega?.longitude;
-
-  /*
-   * Recalcula o frete quando muda a forma de receber, a loja ou o endereço.
-   * Se o endereço mudar antes de a resposta chegar, a resposta antiga é
-   * descartada (não sobrescreve o frete do endereço atual).
-   */
-  useEffect(() => {
-    let atual = true;
-
-    async function calcularFreteEntrega() {
-      if (
-        retirada !== "entrega" ||
-        !carrinho.loja_id ||
-        !latitudeEntrega ||
-        !longitudeEntrega
-      ) {
-        setFrete(0);
-        setDistanciaEntrega(null);
-        return;
-      }
-
-      try {
-        setCalculandoFrete(true);
-
-        const resultado = await calcularFreteApi({
-          lojaId: carrinho.loja_id,
-          latitude: latitudeEntrega,
-          longitude: longitudeEntrega,
-        });
-
-        if (!atual) return;
-        setFrete(resultado.frete);
-        setDistanciaEntrega(resultado.distanciaKm);
-      } catch (erro) {
-        console.error("Erro ao calcular frete:", erro);
-
-        if (!atual) return;
-        setFrete(0);
-        setDistanciaEntrega(null);
-      } finally {
-        if (atual) setCalculandoFrete(false);
-      }
-    }
-
-    calcularFreteEntrega();
-
-    return () => {
-      atual = false;
-    };
-  }, [retirada, carrinho.loja_id, latitudeEntrega, longitudeEntrega]);
 
   /*
    * Encerra o checkout.
@@ -366,30 +290,16 @@ export default function CarrinhoPage() {
         return;
       }
 
-      /*
-       * Se já temos coordenadas do perfil ou obtidas manualmente,
-       * reutilizamos.
-       *
-       * Caso contrário, tentamos obter a localização automaticamente.
-       */
-      let coordenadas = coordenadasEntrega;
-
-      if (!coordenadas) {
-        try {
-          coordenadas = await obterLocalizacaoAtual();
-
-          setCoordenadasEntrega(coordenadas);
-        } catch {
-          setErro(
-            "Permita o acesso à localização para calcular a entrega."
-          );
-          return;
-        }
+      // O frete vai para o pagamento só depois de calculado para o local mostrado na tela.
+      if (!frete.pronto) {
+        setErro(frete.mensagem || "Defina o local da entrega para calcular o frete.");
+        return;
       }
 
       enderecoComCoordenadas = {
         ...enderecoComCoordenadas,
-        ...coordenadas,
+        latitude: frete.local.latitude,
+        longitude: frete.local.longitude,
       };
     }
 
@@ -465,6 +375,7 @@ export default function CarrinhoPage() {
 
           <OpcoesRecebimento
             retirada={retirada}
+            entregaDisponivel={entregaDisponivel}
             onSelecionar={(opcao) => {
               setRetirada(opcao);
               setErro("");
@@ -487,16 +398,14 @@ export default function CarrinhoPage() {
               buscarCep={buscarCep}
               buscandoCep={buscandoCep}
               erroEndereco={erroEndereco}
-              coordenadasEntrega={coordenadasEntrega}
-              usandoLocalizacao={usandoLocalizacao}
-              usarLocalizacaoAtual={usarLocalizacaoAtual}
-              mensagemLocalizacao={mensagemLocalizacao}
               salvarNoPerfil={salvarNoPerfil}
               setSalvarNoPerfil={setSalvarNoPerfil}
               aplicarEndereco={aplicarEndereco}
               salvandoEndereco={salvandoEndereco}
               onCancelar={cancelarEdicaoEndereco}
-            />
+            >
+              <LocalDoFrete frete={frete} />
+            </EnderecoEntrega>
           )}
 
           </div>
@@ -509,7 +418,6 @@ export default function CarrinhoPage() {
             totalComFreteFormatado={totalComFreteFormatado}
             retirada={retirada}
             frete={frete}
-            calculandoFrete={calculandoFrete}
             quantidadeItens={quantidadeItens}
             erro={erro}
             finalizando={finalizando}

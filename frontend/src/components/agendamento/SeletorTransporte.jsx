@@ -13,7 +13,7 @@ const OPCOES_TRANSPORTE = [
   {
     id: "com",
     titulo: "Busca e entrega",
-    descricao: "O valor será calculado de acordo com a localização.",
+    descricao: "A loja busca e devolve seu pet. Um valor só, calculado pela distância.",
     icon: Truck,
   },
 ];

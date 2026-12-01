@@ -1,22 +1,19 @@
 import { Check, MapPin, Pencil } from "lucide-react";
 
 import CabecalhoSecao from "../ui/CabecalhoSecao";
-import BotaoLocalizacaoAtual from "../ui/BotaoLocalizacaoAtual";
 import EnderecoLinhas from "../endereco/EnderecoLinhas";
 import FormularioEnderecoEntrega from "./FormularioEnderecoEntrega";
 
 /**
  * Seção de endereço de entrega do carrinho: mostra o endereço do perfil
- * ou o formulário para informar/alterar o endereço.
+ * ou o formulário para informar/alterar o endereço. children: o local usado no frete.
  */
 export default function EnderecoEntrega({
   possuiEnderecoPerfil,
   editandoEndereco,
   onAlterar,
   endereco,
-  coordenadasEntrega,
-  usandoLocalizacao,
-  usarLocalizacaoAtual,
+  children,
   ...formulario
 }) {
   return (
@@ -58,31 +55,17 @@ export default function EnderecoEntrega({
               </div>
             </div>
           </div>
-
-          {coordenadasEntrega && (
-            <p className="mt-3 flex items-center gap-2 text-sm text-green-700">
-              <MapPin className="w-4 h-4" />
-              Localização do endereço disponível para cálculo da
-              entrega.
-            </p>
-          )}
-
-          <BotaoLocalizacaoAtual
-            onClick={usarLocalizacaoAtual}
-            carregando={usandoLocalizacao}
-            className="mt-4 w-full sm:w-auto border-gray-300"
-          />
         </div>
       ) : (
         <FormularioEnderecoEntrega
           possuiEnderecoPerfil={possuiEnderecoPerfil}
           endereco={endereco}
-          coordenadasEntrega={coordenadasEntrega}
-          usandoLocalizacao={usandoLocalizacao}
-          usarLocalizacaoAtual={usarLocalizacaoAtual}
           {...formulario}
         />
       )}
+
+      {/* Local usado no cálculo do frete (o do app ou o da conta). */}
+      {children}
     </section>
   );
 }

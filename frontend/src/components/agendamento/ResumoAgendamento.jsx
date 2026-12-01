@@ -3,7 +3,7 @@ import { CreditCard, ShoppingBag } from "lucide-react";
 import CabecalhoSecao from "../ui/CabecalhoSecao";
 import { formatarDataISO, formatarMoeda } from "../../utils/formatadores";
 
-/** Resumo final: dados escolhidos, valores e total. */
+/** Resumo final: dados escolhidos, valores e total. frete: resultado de useFreteEntrega. */
 export default function ResumoAgendamento({
   pets,
   petSelecionado,
@@ -15,8 +15,6 @@ export default function ResumoAgendamento({
   observacoes,
   precoServico,
   frete,
-  freteCalculado,
-  calculandoFrete,
   total,
   erro,
 }) {
@@ -128,15 +126,19 @@ export default function ResumoAgendamento({
         {transporte === "com" && (
           <div className="flex justify-between gap-4 text-sm">
             <span className="text-gray-500">
-              Busca e entrega
+              Busca e entrega <span className="text-xs">(buscar e devolver)</span>
             </span>
 
             <span className="font-medium text-gray-800">
-              {calculandoFrete
+              {frete.estado === "calculando"
                 ? "Calculando..."
-                : freteCalculado
-                ? formatarMoeda(frete)
-                : "Indisponível"}
+                : frete.estado === "sem_local"
+                ? "Defina o local"
+                : !frete.pronto
+                ? "Indisponível"
+                : frete.frete > 0
+                ? formatarMoeda(frete.frete)
+                : "Grátis"}
             </span>
           </div>
         )}

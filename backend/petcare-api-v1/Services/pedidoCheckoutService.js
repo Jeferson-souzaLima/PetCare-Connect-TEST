@@ -41,7 +41,7 @@ async function calcularFrete({ lojaId, latitude, longitude }) {
         !Number.isFinite(Number(longitude))
     ) {
         const erro = new Error(
-            'Localização do endereço inválida.'
+            'Defina a localização da entrega para calcular o frete.'
         );
         erro.status = 400;
         throw erro;
@@ -81,8 +81,9 @@ async function calcularFrete({ lojaId, latitude, longitude }) {
 
 
     if (km > Number(loja.raio_entrega_km)) {
+        const formatarKm = (valor) => Number(valor).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
         const erro = new Error(
-            'O endereço está fora do raio de entrega da loja.'
+            `O local da entrega está fora do raio de entrega da loja: fica a ${formatarKm(km)} km e a loja entrega até ${formatarKm(loja.raio_entrega_km)} km.`
         );
         erro.status = 400;
         throw erro;

@@ -1,6 +1,7 @@
 const geolocalizacaoModel = require("../Models/geolocalizacaoModel");
 const geocoding = require("../Services/geocodingService");
 const { registrarErroInterno } = require('../utils/erroInterno');
+const { coordenadasValidas } = require('../utils/coordenadas');
 
 exports.buscar = (req, res) => {
 
@@ -128,16 +129,6 @@ exports.buscar = (req, res) => {
 };
 
 const TAMANHO_MAXIMO_BUSCA = 80;
-
-function coordenadasValidas(latitude, longitude) {
-    if (latitude === undefined || longitude === undefined || latitude === "" || longitude === "") return null;
-    const lat = Number(latitude);
-    const lng = Number(longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        return null;
-    }
-    return { lat, lng };
-}
 
 // GET /geolocalizacao/reverso?latitude=&longitude= → { cidade, uf }
 exports.reverso = async (req, res) => {

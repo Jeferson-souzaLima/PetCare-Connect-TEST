@@ -2,13 +2,24 @@ import { CreditCard } from "lucide-react";
 
 import { formatarMoeda } from "../../utils/formatadores";
 
-/** Totais do pedido, mensagem de erro e botão que leva ao pagamento. */
+/** Texto do frete no resumo: nunca "R$ 0,00" quando o frete não foi calculado. */
+function textoDoFrete(retirada, frete) {
+  if (retirada === "retirada") return "Retirada na loja";
+  if (frete.estado === "calculando") return "Calculando...";
+  if (frete.estado === "sem_local") return "Defina o local";
+  if (frete.estado !== "ok") return "Indisponível";
+  return frete.frete > 0 ? formatarMoeda(frete.frete) : "Grátis";
+}
+
+/**
+ * Totais do pedido, mensagem de erro e botão que leva ao pagamento.
+ * frete: resultado de useFreteEntrega. Com entrega, só segue para o pagamento com o frete calculado.
+ */
 export default function ResumoPedido({
   totalFormatado,
   totalComFreteFormatado,
   retirada,
   frete,
-  calculandoFrete,
   quantidadeItens,
   erro,
   finalizando,
@@ -37,13 +48,7 @@ export default function ResumoPedido({
           </span>
 
           <span className="font-medium text-gray-800">
-            {retirada === "retirada" ? (
-              "Retirada na loja"
-            ) : calculandoFrete ? (
-              "Calculando..."
-            ) : (
-              formatarMoeda(frete)
-            )}
+            {textoDoFrete(retirada, frete)}
           </span>
         </div>
       </div>
@@ -77,7 +82,7 @@ export default function ResumoPedido({
 
       <button
         type="button"
-        disabled={finalizando}
+        disabled={finalizando || (retirada === "entrega" && !frete.pronto)}
         onClick={onFinalizar}
         className="
           mt-5

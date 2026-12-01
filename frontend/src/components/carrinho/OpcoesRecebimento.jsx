@@ -18,8 +18,8 @@ const retiradas = [
   },
 ];
 
-/** Escolha entre retirar na loja ou receber em casa. */
-export default function OpcoesRecebimento({ retirada, onSelecionar }) {
+/** Escolha entre retirar na loja ou receber em casa (desativado quando a loja não entrega). */
+export default function OpcoesRecebimento({ retirada, onSelecionar, entregaDisponivel = true }) {
   return (
     <section className="mt-8">
       <h2 className="text-lg font-bold text-gray-800 mb-3">
@@ -30,12 +30,14 @@ export default function OpcoesRecebimento({ retirada, onSelecionar }) {
         {retiradas.map((opcao) => {
           const Icon = opcao.icon;
           const selecionada = retirada === opcao.id;
+          const indisponivel = opcao.id === "entrega" && !entregaDisponivel;
 
           return (
             <button
               key={opcao.id}
               type="button"
               onClick={() => onSelecionar(opcao.id)}
+              disabled={indisponivel}
               className={`
                 relative
                 text-left
@@ -43,8 +45,12 @@ export default function OpcoesRecebimento({ retirada, onSelecionar }) {
                 border
                 p-4
                 transition-all
+                disabled:cursor-not-allowed
+                disabled:opacity-60
                 ${
-                  selecionada
+                  indisponivel
+                    ? "border-gray-200 bg-gray-50"
+                    : selecionada
                     ? "border-green-700 bg-green-50 shadow-sm"
                     : "border-gray-200 bg-white hover:border-green-300 hover:shadow-sm"
                 }
@@ -82,7 +88,7 @@ export default function OpcoesRecebimento({ retirada, onSelecionar }) {
                   </p>
 
                   <p className="text-sm text-gray-600 mt-1">
-                    {opcao.descricao}
+                    {indisponivel ? "Esta loja não faz entrega." : opcao.descricao}
                   </p>
                 </div>
               </div>
