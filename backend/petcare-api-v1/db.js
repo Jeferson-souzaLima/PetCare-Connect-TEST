@@ -2,6 +2,7 @@ const mysql = require('mysql2');
 const fs = require('fs');
 const path = require('path');
 const { AsyncLocalStorage, AsyncResource } = require('async_hooks');
+const { FUSO } = require('./Config/fuso');
 
 require('dotenv').config();
 
@@ -37,6 +38,17 @@ const pool = mysql.createPool({
         ca: fs.readFileSync(caPath),
         rejectUnauthorized: true
     }
+});
+
+/*
+ * Cada conexão nova trabalha no horário de Brasília: NOW() e os campos
+ * TIMESTAMP passam a vir nesse horário, igual aos DATETIME gravados pela API.
+ * O comando entra na fila da conexão antes de qualquer consulta.
+ */
+pool.on('connection', (conexao) => {
+    conexao.query('SET time_zone = ?', [FUSO], (erro) => {
+        if (erro) console.error('Não foi possível ajustar o fuso da conexão com o banco:', erro.code || erro.message);
+    });
 });
 
 /*

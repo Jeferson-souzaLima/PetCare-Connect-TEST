@@ -9,11 +9,19 @@ const CAMPOS_PUBLICOS = `
     entrega_ativa, taxa_entrega_fixa, taxa_entrega_por_km, raio_entrega_km
 `;
 
+// recebe_online: a loja conectou o Mercado Pago (sem isso o cliente não consegue pagar).
 exports.getPublicaPorId = (id, callback) => {
-    db.query(`SELECT ${CAMPOS_PUBLICOS} FROM lojas WHERE id = ? AND ativo = 1 LIMIT 1`, [id], (err, results) => {
-        if (err) return callback(err);
-        callback(null, results[0] || null);
-    });
+    db.query(
+        `SELECT ${CAMPOS_PUBLICOS},
+            EXISTS (SELECT 1 FROM lojas_mercadopago mp WHERE mp.loja_id = lojas.id) AS recebe_online
+         FROM lojas WHERE id = ? AND ativo = 1 LIMIT 1`,
+        [id],
+        (err, results) => {
+            if (err) return callback(err);
+            const loja = results[0];
+            callback(null, loja ? { ...loja, recebe_online: Number(loja.recebe_online) === 1 } : null);
+        }
+    );
 };
 
 // filtros (opcional): { soComEntrega: boolean, termo: { sql, valores } }

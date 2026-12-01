@@ -15,12 +15,10 @@ function dataValida(data) {
         && dataUtc.getUTCDate() === dia;
 }
 
+/** Mês atual até hoje, no horário das lojas. */
 function periodoPadrao() {
-    const hoje = new Date();
-    const ano = hoje.getFullYear();
-    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-    const dia = String(hoje.getDate()).padStart(2, '0');
-    return { dataInicial: `${ano}-${mes}-01`, dataFinal: `${ano}-${mes}-${dia}` };
+    const { data: hoje } = agoraNoHorarioDasLojas();
+    return { dataInicial: `${hoje.slice(0, 8)}01`, dataFinal: hoje };
 }
 
 exports.obterRelatorio = async (req, res) => {

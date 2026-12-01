@@ -15,6 +15,7 @@ export default function ResumoAgendamento({
   observacoes,
   precoServico,
   frete,
+  freteCalculado,
   calculandoFrete,
   total,
   erro,
@@ -133,7 +134,9 @@ export default function ResumoAgendamento({
             <span className="font-medium text-gray-800">
               {calculandoFrete
                 ? "Calculando..."
-                : formatarMoeda(frete)}
+                : freteCalculado
+                ? formatarMoeda(frete)
+                : "Indisponível"}
             </span>
           </div>
         )}

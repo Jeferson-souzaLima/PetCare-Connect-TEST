@@ -33,6 +33,13 @@ export function enderecoEstaCompleto(endereco) {
   );
 }
 
+/** Endereço em uma linha (ex.: "Rua A, 10 - apto 2 - Centro, Cotia/SP, CEP 06700000"). */
+export function enderecoEmTexto(endereco) {
+  if (!enderecoEstaCompleto(endereco)) return "";
+  const rua = [`${endereco.logradouro}, ${endereco.numero}`, endereco.complemento, endereco.bairro].filter(Boolean).join(" - ");
+  return `${rua}, ${endereco.cidade}/${endereco.uf}, CEP ${endereco.cep}`;
+}
+
 /** Remove espaços, deixa só dígitos no CEP e UF em maiúsculas. */
 export function normalizarEndereco(endereco) {
   return {

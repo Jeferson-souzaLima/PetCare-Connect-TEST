@@ -18,6 +18,7 @@ import { FavoriteButton } from "../components/ui/FavoriteButton";
 import { useCarrinho } from "../context/CarrinhoContext";
 import { Footer } from "../components/layout/Footer";
 import { itemDoCarrinho } from "../utils/produtoRapido";
+import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
 
 export default function ProdutoDetalhes() {
   const { id } = useParams();
@@ -429,25 +430,28 @@ export default function ProdutoDetalhes() {
 
                 {/* AÇÕES */}
                 <div className="mt-7 space-y-3">
-                  <div className="flex w-full gap-1">
-                    <button
-                      type="button"
-                      onClick={handleComprarAgora}
-                      className="flex-1 flex items-center justify-center bg-[#22A447] text-white font-bold py-4 px-5 rounded-xl shadow-md hover:bg-[#1D913D] hover:shadow-lg active:scale-[0.99] transition-all"
-                    >
-                      COMPRAR AGORA
-                    </button>
+                  {produto.loja?.recebe_online === false ? (
+                    <AvisoLojaSemPagamento />
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleComprarAgora}
+                        className="w-full flex items-center justify-center bg-[#22A447] text-white font-bold py-4 px-5 rounded-xl shadow-md hover:bg-[#1D913D] hover:shadow-lg active:scale-[0.99] transition-all"
+                      >
+                        COMPRAR AGORA
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={handleAdicionarAoCarrinho}
-                      aria-label="Adicionar ao carrinho"
-                      title="Adicionar ao carrinho"
-                      className="w-[58px] shrink-0 flex items-center justify-center bg-[#22A447] text-white rounded-xl shadow-md hover:bg-[#1D913D] hover:shadow-lg active:scale-[0.99] transition-all"
-                    >
-                      <ShoppingCart className="w-5 h-5" />
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={handleAdicionarAoCarrinho}
+                        className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl border-2 border-[#22A447] text-[#1D913D] font-bold hover:bg-green-50 active:scale-[0.99] transition-all"
+                      >
+                        <ShoppingCart className="w-5 h-5" aria-hidden="true" />
+                        Adicionar ao carrinho
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"

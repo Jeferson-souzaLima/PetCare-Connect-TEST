@@ -6,6 +6,15 @@ export function formatarMoeda(valor) {
   });
 }
 
+/**
+ * Data "AAAA-MM-DD" no horário do aparelho (o toISOString usaria UTC e, à noite,
+ * já daria o dia seguinte).
+ */
+export function dataLocalISO(data = new Date()) {
+  const dois = (numero) => String(numero).padStart(2, "0");
+  return `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}`;
+}
+
 /** Converte uma data "AAAA-MM-DD" (input type=date) para "DD/MM/AAAA". */
 export function formatarDataISO(dataISO) {
   return new Date(`${dataISO}T00:00:00`).toLocaleDateString("pt-BR");

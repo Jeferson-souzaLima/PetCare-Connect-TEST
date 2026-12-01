@@ -99,22 +99,38 @@ exports.iniciarPagamentoAgendamento = async (req, res) => {
             return res.status(400).json({ mensagem: 'O prazo para pagar este agendamento terminou. Faça um novo agendamento.' });
         }
 
-        const valor = Number(agendamento.valor);
+        // A busca e entrega entra no total, mas, como o frete dos pedidos, fica toda com a loja.
+        const centavos = (numero) => Math.round(Number(numero || 0) * 100);
+        const valorServico = centavos(agendamento.valor) / 100;
+        const valorBuscaEntrega = centavos(agendamento.valor_busca_entrega) / 100;
+        const valor = (centavos(valorServico) + centavos(valorBuscaEntrega)) / 100;
+
+        const itens = [{
+            id: `servico:${agendamento.servico_id}`,
+            title: agendamento.servico_nome || `Agendamento #${agendamento.id}`,
+            quantity: 1,
+            currency_id: 'BRL',
+            unit_price: valorServico
+        }];
+
+        if (valorBuscaEntrega > 0) {
+            itens.push({
+                id: `busca-entrega:${agendamento.id}`,
+                title: 'Busca e entrega do pet',
+                quantity: 1,
+                currency_id: 'BRL',
+                unit_price: valorBuscaEntrega
+            });
+        }
 
         const cobranca = await iniciarCobranca({
             tipoReferencia: 'agendamento',
             referenciaId: agendamento.id,
             lojaId: agendamento.loja_id,
             valor,
-            baseComissao: valor,
+            baseComissao: valorServico,
             expiraEm,
-            itens: [{
-                id: `servico:${agendamento.servico_id}`,
-                title: agendamento.servico_nome || `Agendamento #${agendamento.id}`,
-                quantity: 1,
-                currency_id: 'BRL',
-                unit_price: valor
-            }]
+            itens
         });
 
         return res.status(201).json({

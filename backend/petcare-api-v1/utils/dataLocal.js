@@ -1,8 +1,8 @@
 /*
- * Datas no horário das lojas (Brasília). O servidor roda em UTC, mas os
- * horários de agendamento são gravados no horário local, sem fuso.
+ * Datas no horário das lojas (Brasília), o mesmo do banco (Config/fuso.js).
+ * O fuso é explícito aqui para o resultado não depender do processo.
  */
-const FUSO_DAS_LOJAS = 'America/Sao_Paulo';
+const { FUSO: FUSO_DAS_LOJAS } = require('../Config/fuso');
 
 const formatador = new Intl.DateTimeFormat('en-CA', {
     timeZone: FUSO_DAS_LOJAS,

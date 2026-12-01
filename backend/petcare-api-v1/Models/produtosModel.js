@@ -193,6 +193,7 @@ exports.getById = (id, callback) => {
             l.nome_fantasia AS loja_nome,
             l.imagem AS loja_logo,
             l.entrega_ativa AS loja_entrega_ativa,
+            EXISTS (SELECT 1 FROM lojas_mercadopago mp WHERE mp.loja_id = l.id) AS loja_recebe_online,
 
             pi.id AS imagem_id,
             pi.caminho AS imagem_caminho,
@@ -548,9 +549,12 @@ function agruparProdutos(results) {
                     logo: row.loja_logo
                 }
             };
-            // Só a consulta de um produto (getById) traz se a loja faz entrega.
+            // Só a consulta de um produto (getById) traz se a loja faz entrega e recebe online.
             if (row.loja_entrega_ativa !== undefined) {
                 produtosMap[row.produto_id].loja.entrega_ativa = Number(row.loja_entrega_ativa) === 1;
+            }
+            if (row.loja_recebe_online !== undefined) {
+                produtosMap[row.produto_id].loja.recebe_online = Number(row.loja_recebe_online) === 1;
             }
         }
 

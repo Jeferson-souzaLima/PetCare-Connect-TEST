@@ -17,6 +17,7 @@ import EsqueciSenhaPage from "../pages/EsqueciSenhaPage";
 import RedefinirSenhaPage from "../pages/RedefinirSenhaPage";
 import TermosUsoPage from "../pages/legal/TermosUsoPage";
 import PoliticaPrivacidadePage from "../pages/legal/PoliticaPrivacidadePage";
+import PaginaNaoEncontrada from "../pages/PaginaNaoEncontrada";
 
 // Cliente
 import PerfilPage from "../pages/cliente/PerfilPage";
@@ -165,7 +166,10 @@ export const router = createBrowserRouter([
             <AdminPage />
           </PrivateRoute>
         ),
-      }
+      },
+
+      // Qualquer endereço que não existe
+      { path: "*", element: <PaginaNaoEncontrada /> },
     ],
   },
 ]);

@@ -23,6 +23,8 @@ test('.env.example documenta todas as variáveis de ambiente usadas pelo backend
         for (const m of codigo.matchAll(/['"](R2_[A-Z_]+)['"]/g)) if (!/_(ERROR|MISSING)$/.test(m[1])) usadas.add(m[1]);
     }
     usadas.delete('NODE_ENV');
+    usadas.delete('TZ'); // definido pelo próprio código (Config/fuso.js), não é configuração
+
 
     const exemplo = fs.readFileSync(path.join(RAIZ, '.env.example'), 'utf8');
     const documentadas = new Set([...exemplo.matchAll(/^#?\s*([A-Z0-9_]+)=/gm)].map((m) => m[1]));

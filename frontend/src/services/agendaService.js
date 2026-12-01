@@ -3,29 +3,6 @@ import axios from "axios";
 import api from "@/services/api";
 
 // ===============================
-// Buscar agendamentos do lojista por data
-// ===============================
-export const getAgendamentosDoLogista = async (data, token) => {
-  try {
-    const dataFormatada = data.toISOString().split("T")[0];
-
-    const response = await axios.get(
-      `${API_URL}/agendamentos/lojista?data=${dataFormatada}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    return response.data;
-  } catch (error) {
-    console.error("Erro ao buscar agendamentos:", error?.response?.status ?? error?.message);
-    throw error;
-  }
-};
-
-// ===============================
 // Atualizar status do agendamento
 // ===============================
 export const atualizarStatusAgendamento = async (id, status, token) => {
