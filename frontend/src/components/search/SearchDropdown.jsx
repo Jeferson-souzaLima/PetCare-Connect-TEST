@@ -1,5 +1,6 @@
 import { getMediaUrl, IMAGEM_PADRAO_LOJA, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { Package, Store, Scissors } from "lucide-react";
+import { formatarMoeda } from "@/utils/formatadores";
 
 export function SearchDropdown({
   busca,
@@ -155,7 +156,7 @@ export function SearchDropdown({
                     </div>
 
                     <span className="text-sm font-semibold text-[#0E5617] whitespace-nowrap">
-                      R$ {Number(produto.preco).toFixed(2)}
+                      {formatarMoeda(produto.preco)}
                     </span>
                   </button>
                 );
@@ -243,7 +244,7 @@ export function SearchDropdown({
                     </div>
 
                     <span className="text-sm font-semibold text-[#0E5617] whitespace-nowrap">
-                      R$ {Number(servico.preco).toFixed(2)}
+                      {formatarMoeda(servico.preco)}
                     </span>
                   </button>
                 );

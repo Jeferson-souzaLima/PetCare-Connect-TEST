@@ -4,7 +4,7 @@ const petsController = require('../Controllers/petsController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const upload = require('../middlewares/uploadMiddleware');
 
-// Todas as rotas de pets precisam do usu�rio logado
+// Todas as rotas de pets precisam do usuário logado
 router.use(authMiddleware);
 
 // CRUD

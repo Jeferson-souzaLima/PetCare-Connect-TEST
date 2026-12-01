@@ -1,3 +1,5 @@
+import { formatarMoeda } from "@/utils/formatadores";
+
 export default function HistoricoItem({ data }) {
   const {
     tipo,
@@ -19,7 +21,7 @@ export default function HistoricoItem({ data }) {
       <p>Status: {status}</p>
       <p>Data: {new Date(data_status).toLocaleString()}</p>
 
-      {total && <p>Total: R$ {Number(total).toFixed(2)}</p>}
+      {total && <p>Total: {formatarMoeda(total)}</p>}
     </div>
   );
 }

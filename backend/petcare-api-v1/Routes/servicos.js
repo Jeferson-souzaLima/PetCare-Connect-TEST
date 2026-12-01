@@ -9,7 +9,7 @@ const authorizeRoles = require('../middlewares/authorizeRoles');
 // ?? ROTAS PROTEGIDAS (LOJISTA)
 // ===============================
 
-// Meus servi�os (vem do token)
+// Meus serviços (vem do token)
 router.get(
     '/meus',
     authMiddleware,
@@ -40,13 +40,13 @@ router.delete(
 
 //
 // ===============================
-// ?? ROTAS P�BLICAS
+// ?? ROTAS PÚBLICAS
 // ===============================
 
-// Servi�os de uma loja espec�fica (ativos)
+// Serviços de uma loja específica (ativos)
 router.get('/loja/:id', servicosController.listarServicosPorLoja);
 
-// Lista todos (se quiser manter p�blico)
+// Lista todos (se quiser manter público)
 router.get('/', servicosController.listarServicos);
 
 // Detalhe (somente ativo)

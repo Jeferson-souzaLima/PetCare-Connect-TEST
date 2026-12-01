@@ -117,3 +117,10 @@ test('GET /geolocalizacao/local e /reverso: a 31ª consulta do mesmo IP em 15 mi
         assert.match((await bloqueada.json()).mensagem, /Muitas consultas de localização/);
     });
 });
+
+test('POST /geolocalizacao (perto de você) é pública: visitante sem login não recebe 401', async () => {
+    const r = await comServidor('/geolocalizacao', geolocalizacaoRoutes, (b) =>
+        pedir(b, 'POST', '/geolocalizacao', null, { latitude: 'x', longitude: 'y' }));
+    // Sem token chega à validação (400), em vez de ser barrada no login (401).
+    assert.equal(r.status, 400);
+});

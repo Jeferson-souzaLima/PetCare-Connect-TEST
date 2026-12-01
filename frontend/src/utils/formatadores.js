@@ -32,6 +32,20 @@ export function formatarDataHora(data) {
   });
 }
 
+/**
+ * Descrição digitada pela loja sem as marcas de Markdown (**negrito**, # título,
+ * [link](url), listas), que apareciam cruas na tela.
+ */
+export function textoSemMarkdown(texto) {
+  return String(texto || "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+)/gm, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, "$1$2")
+    .replace(/`([^`]*)`/g, "$1")
+    .trim();
+}
+
 /** Sem acento e em minúsculas, para comparar textos digitados (ex.: "Ração" e "racao"). */
 export function normalizarTexto(texto) {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

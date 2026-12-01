@@ -10,13 +10,13 @@ import {
   CalendarDays,
   Package,
   Store,
-  Check,
   ArrowLeft,
 } from "lucide-react";
 import { useCarrinho } from "../context/CarrinhoContext";
 import { VisualizacaoRapidaProduto } from "../components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "../hooks/useVisualizacaoRapida";
 import { AvisoLojaSemPagamento, BotaoIndisponivelOnline } from "../components/loja/AvisoLojaSemPagamento";
+import { textoSemMarkdown } from "../utils/formatadores";
 
 export default function LojaDetalhes() {
   const { id } = useParams();
@@ -31,7 +31,6 @@ export default function LojaDetalhes() {
   const [abaAtiva, setAbaAtiva] = useState("produtos");
   const [itens, setItens] = useState([]);
   const [quantidades, setQuantidades] = useState({});
-  const [notificacao, setNotificacao] = useState(null);
   const [carregandoItens, setCarregandoItens] = useState(false);
 
   /*
@@ -174,13 +173,8 @@ export default function LojaDetalhes() {
       imagem: item.imagens?.[0]?.caminho || null,
     });
 
+    // O aviso "adicionado ao carrinho" é o geral (AvisoCarrinho, na barra inferior).
     if (!entrou) return;
-
-    setNotificacao(`${item.nome} adicionado ao carrinho`);
-
-    setTimeout(() => {
-      setNotificacao(null);
-    }, 2500);
 
     setQuantidades((prev) => {
       const novo = { ...prev };
@@ -513,7 +507,7 @@ export default function LojaDetalhes() {
 
                           {item.descricao && (
                             <p className="mt-2 text-sm text-gray-500 line-clamp-2 min-h-[40px]">
-                              {item.descricao}
+                              {textoSemMarkdown(item.descricao)}
                             </p>
                           )}
                         </button>
@@ -680,7 +674,7 @@ export default function LojaDetalhes() {
 
                       {item.descricao && (
                         <p className="mt-2 text-sm text-gray-500 line-clamp-3">
-                          {item.descricao}
+                          {textoSemMarkdown(item.descricao)}
                         </p>
                       )}
                     </button>
@@ -728,16 +722,6 @@ export default function LojaDetalhes() {
       </main>
 
       {rapida.produtoId && <VisualizacaoRapidaProduto produtoId={rapida.produtoId} aoFechar={rapida.fechar} />}
-
-      {/* NOTIFICAÇÃO */}
-      {notificacao && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4">
-          <div className="flex items-center gap-3 bg-[#0E5617] text-white px-5 py-3.5 rounded-xl shadow-xl text-sm font-semibold whitespace-nowrap">
-            <Check className="w-5 h-5" />
-            {notificacao}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

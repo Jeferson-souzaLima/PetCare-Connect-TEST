@@ -32,7 +32,8 @@ export default function MeusPedidosPage() {
 
   const [pedidoAberto, setPedidoAberto] = useState(null);
 
-  const [periodo, setPeriodo] = useState("hoje");
+  // Abre nos últimos 7 dias: em "Hoje" a lista costumava abrir vazia.
+  const [periodo, setPeriodo] = useState("7dias");
   const [statusFiltro, setStatusFiltro] = useState("todos");
   const [busca, setBusca] = useState("");
   const [ordenacao, setOrdenacao] = useState("recentes");

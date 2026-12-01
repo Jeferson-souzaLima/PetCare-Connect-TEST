@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
+import { formatarDataISO, formatarMoeda } from "../../utils/formatadores";
+
 export default function RelatoriosPage() {
   const navigate = useNavigate();
 
@@ -198,11 +200,11 @@ export default function RelatoriosPage() {
             <p className="mt-4 text-sm text-gray-500">
               Exibindo:{" "}
               <strong>
-                {relatorio.periodo.data_inicial}
+                {formatarDataISO(relatorio.periodo.data_inicial)}
               </strong>{" "}
               até{" "}
               <strong>
-                {relatorio.periodo.data_final}
+                {formatarDataISO(relatorio.periodo.data_final)}
               </strong>
             </p>
           </section>
@@ -216,23 +218,17 @@ export default function RelatoriosPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <CardResumo
                 titulo="Receita total"
-                valor={`R$ ${Number(
-                  relatorio.resumo_financeiro.receita_total
-                ).toFixed(2)}`}
+                valor={formatarMoeda(relatorio.resumo_financeiro.receita_total)}
               />
 
               <CardResumo
                 titulo="Receita de produtos"
-                valor={`R$ ${Number(
-                  relatorio.resumo_financeiro.receita_produtos
-                ).toFixed(2)}`}
+                valor={formatarMoeda(relatorio.resumo_financeiro.receita_produtos)}
               />
 
               <CardResumo
                 titulo="Receita de serviços"
-                valor={`R$ ${Number(
-                  relatorio.resumo_financeiro.receita_servicos
-                ).toFixed(2)}`}
+                valor={formatarMoeda(relatorio.resumo_financeiro.receita_servicos)}
               />
 
               <CardResumo
@@ -247,9 +243,7 @@ export default function RelatoriosPage() {
 
               <CardResumo
                 titulo="Ticket médio"
-                valor={`R$ ${Number(
-                  relatorio.resumo_financeiro.ticket_medio_pedido
-                ).toFixed(2)}`}
+                valor={formatarMoeda(relatorio.resumo_financeiro.ticket_medio_pedido)}
               />
 
               <CardResumo
@@ -370,15 +364,15 @@ export default function RelatoriosPage() {
                         </td>
 
                         <td className="px-3 py-3">
-                          R$ {Number(venda.receita_produtos).toFixed(2)}
+                          {formatarMoeda(venda.receita_produtos)}
                         </td>
 
                         <td className="px-3 py-3">
-                          R$ {Number(venda.receita_servicos).toFixed(2)}
+                          {formatarMoeda(venda.receita_servicos)}
                         </td>
 
                         <td className="px-3 py-3 font-semibold">
-                          R$ {Number(venda.receita_total).toFixed(2)}
+                          {formatarMoeda(venda.receita_total)}
                         </td>
                       </tr>
                     ))}
@@ -416,7 +410,7 @@ export default function RelatoriosPage() {
                     </div>
 
                     <p className="font-semibold text-gray-800">
-                      R$ {Number(produto.receita).toFixed(2)}
+                      {formatarMoeda(produto.receita)}
                     </p>
                   </div>
                 ))}
@@ -498,10 +492,6 @@ export default function RelatoriosPage() {
       )}
     </div>
   );
-}
-
-function formatarMoeda(valor) {
-  return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 function CardResumo({ titulo, valor }) {

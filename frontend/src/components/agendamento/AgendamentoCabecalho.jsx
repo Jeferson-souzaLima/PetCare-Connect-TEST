@@ -2,7 +2,7 @@ import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
 import { useState } from "react";
 import { Clock3, CreditCard, MapPin, Store } from "lucide-react";
 
-import { formatarMoeda } from "../../utils/formatadores";
+import { formatarMoeda, textoSemMarkdown } from "../../utils/formatadores";
 
 /** Cabeçalho do agendamento: loja, serviço, endereço, duração, valor e descrição. */
 export default function AgendamentoCabecalho({ loja, servico }) {
@@ -122,7 +122,7 @@ export default function AgendamentoCabecalho({ loja, servico }) {
                   : "line-clamp-3"
               }`}
             >
-              {servico.descricao}
+              {textoSemMarkdown(servico.descricao)}
             </p>
 
             {servico.descricao.length > 180 && (

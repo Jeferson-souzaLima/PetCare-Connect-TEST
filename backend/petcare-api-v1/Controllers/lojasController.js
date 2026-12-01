@@ -81,7 +81,7 @@ exports.atualizarLoja = (req, res) => {
         if (err) return responderErroInterno(res, err, "lojasController.atualizarLoja");
 
         if (result.affectedRows === 0) {
-            return res.status(404).json({ mensagem: 'Loja n�o encontrada.' });
+            return res.status(404).json({ mensagem: 'Loja não encontrada.' });
         }
 
         res.json({ mensagem: 'Loja atualizada com sucesso!' });
@@ -96,14 +96,14 @@ exports.deletarLoja = (req, res) => {
         if (err) return responderErroInterno(res, err, "lojasController.deletarLoja");
 
         if (result.affectedRows === 0) {
-            return res.status(404).json({ mensagem: 'Loja n�o encontrada.' });
+            return res.status(404).json({ mensagem: 'Loja não encontrada.' });
         }
 
         res.json({ mensagem: 'Loja deletada com sucesso!' });
     });
 };
 
-// Buscar loja por ID (p�blica)
+// Buscar loja por ID (pública)
 exports.getLojaPorId = (req, res) => {
     lojaModel.getPublicaPorId(req.params.id, (err, loja) => {
         if (err) return responderErroInterno(res, err, "lojasController.getLojaPorId");

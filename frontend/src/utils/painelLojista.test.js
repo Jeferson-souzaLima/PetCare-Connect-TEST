@@ -14,6 +14,10 @@ test("escalaDoGrafico: marcas redondas que cobrem o maior valor", () => {
   assert.deepEqual(escalaDoGrafico([0, 0]).topo, 100, "sem vendas, o eixo continua desenhado");
   const pequena = escalaDoGrafico([7.5]);
   assert.ok(pequena.topo >= 7.5 && pequena.marcas.length <= 7);
+  // Vendas de poucos reais: marcas inteiras, sem rótulos repetidos no eixo.
+  assert.deepEqual(escalaDoGrafico([2]), { topo: 2, marcas: [0, 1, 2] });
+  const rotulos = escalaDoGrafico([3.2]).marcas.map(moedaDoEixo);
+  assert.equal(new Set(rotulos).size, rotulos.length);
 });
 
 test("rótulos de datas no formato do painel", () => {

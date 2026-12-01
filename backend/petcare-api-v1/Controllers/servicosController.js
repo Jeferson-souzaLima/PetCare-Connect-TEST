@@ -1,6 +1,7 @@
 const Servicos = require('../Models/servicosModel');
 const { responderErroInterno } = require('../utils/erroInterno');
 const { filtrosServicos } = require('../utils/filtrosCatalogo');
+const { validarServico } = require('../utils/validarCatalogo');
 
 //
 // ===============================
@@ -27,7 +28,7 @@ exports.listarServicos = (req, res) => {
 
 //
 // ===============================
-// BUSCAR SERVI�O POR ID (P�BLICO)
+// BUSCAR SERVIÇO POR ID (PÚBLICO)
 // ===============================
 exports.getServico = (req, res) => {
     const id = req.params.id;
@@ -36,12 +37,12 @@ exports.getServico = (req, res) => {
         if (err) return responderErroInterno(res, err, "servicosController.getServico");
 
         if (!servico) {
-            return res.status(404).json({ message: "Servi�o n�o encontrado." });
+            return res.status(404).json({ message: "Serviço não encontrado." });
         }
 
-        // S� exibe se estiver ativo
+        // SÓ exibe se estiver ativo
         if (servico.ativo !== 1) {
-            return res.status(404).json({ message: "Servi�o n�o dispon�vel." });
+            return res.status(404).json({ message: "Serviço não disponível." });
         }
 
         res.json(servico);
@@ -50,7 +51,7 @@ exports.getServico = (req, res) => {
 
 //
 // ===============================
-// LISTAR SERVI�OS DE UMA LOJA (P�BLICO)
+// LISTAR SERVIÇOS DE UMA LOJA (PÚBLICO)
 // ===============================
 exports.listarServicosPorLoja = (req, res) => {
     const lojaId = req.params.id;
@@ -67,22 +68,21 @@ exports.listarServicosPorLoja = (req, res) => {
 
 //
 // ===============================
-// CRIAR SERVI�O (LOJISTA)
+// CRIAR SERVIÇO (LOJISTA)
 // ===============================
 exports.criarServico = (req, res) => {
 
     const lojaId = req.usuario.loja_id;
 
     if (!lojaId) {
-        return res.status(403).json({ message: "Loja n�o identificada." });
+        return res.status(403).json({ message: "Loja não identificada." });
     }
 
     const { nome, descricao, preco, duracao_min, ativo } = req.body;
 
-    if (!nome || !preco || !duracao_min) {
-        return res.status(400).json({
-            message: "Nome, pre�o e dura��o s�o obrigat�rios."
-        });
+    const problema = validarServico(req.body);
+    if (problema) {
+        return res.status(400).json({ message: problema, mensagem: problema });
     }
 
     const novoServico = {
@@ -98,7 +98,7 @@ exports.criarServico = (req, res) => {
         if (err) return responderErroInterno(res, err, "servicosController.criarServico");
 
         res.status(201).json({
-            message: "Servi�o criado com sucesso!",
+            message: "Serviço criado com sucesso!",
             id: result.insertId
         });
     });
@@ -106,38 +106,43 @@ exports.criarServico = (req, res) => {
 
 //
 // ===============================
-// ATUALIZAR SERVI�O (S� DONO)
+// ATUALIZAR SERVIÇO (SÓ DONO)
 // ===============================
 exports.atualizarServico = (req, res) => {
 
     const servicoId = req.params.id;
     const lojaId = req.usuario.loja_id;
 
+    const problema = validarServico(req.body);
+    if (problema) {
+        return res.status(400).json({ message: problema, mensagem: problema });
+    }
+
     Servicos.getById(servicoId, (err, servico) => {
 
         if (err) return responderErroInterno(res, err, "servicosController.atualizarServico");
 
         if (!servico) {
-            return res.status(404).json({ message: "Servi�o n�o encontrado." });
+            return res.status(404).json({ message: "Serviço não encontrado." });
         }
 
         if (servico.loja_id !== lojaId) {
             return res.status(403).json({
-                message: "Voc� n�o pode alterar este servi�o."
+                message: "Você não pode alterar este serviço."
             });
         }
 
         Servicos.update(servicoId, req.body, (err) => {
             if (err) return responderErroInterno(res, err, "servicosController.atualizarServico");
 
-            res.json({ message: "Servi�o atualizado com sucesso!" });
+            res.json({ message: "Serviço atualizado com sucesso!" });
         });
     });
 };
 
 //
 // ===============================
-// DELETAR SERVI�O (S� DONO)
+// DELETAR SERVIÇO (SÓ DONO)
 // ===============================
 exports.deletarServico = (req, res) => {
 
@@ -149,31 +154,31 @@ exports.deletarServico = (req, res) => {
         if (err) return responderErroInterno(res, err, "servicosController.deletarServico");
 
         if (!servico) {
-            return res.status(404).json({ message: "Servi�o n�o encontrado." });
+            return res.status(404).json({ message: "Serviço não encontrado." });
         }
 
         if (servico.loja_id !== lojaId) {
             return res.status(403).json({
-                message: "Voc� n�o pode deletar este servi�o."
+                message: "Você não pode deletar este serviço."
             });
         }
 
         Servicos.delete(servicoId, (err) => {
             if (err) return responderErroInterno(res, err, "servicosController.deletarServico");
 
-            res.json({ message: "Servi�o deletado com sucesso!" });
+            res.json({ message: "Serviço deletado com sucesso!" });
         });
     });
 };
 
 // ===============================
-// LISTAR SERVI�OS DO LOJISTA LOGADO
+// LISTAR SERVIÇOS DO LOJISTA LOGADO
 // ===============================
 exports.listarMeusServicos = (req, res) => {
     const lojaId = req.usuario.loja_id;
 
     if (!lojaId) {
-        return res.status(403).json({ message: 'Loja n�o identificada.' });
+        return res.status(403).json({ message: 'Loja não identificada.' });
     }
 
     Servicos.getByLojaId(lojaId, (err, results) => {

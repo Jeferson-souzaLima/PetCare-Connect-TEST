@@ -9,6 +9,9 @@
 --   * agendamentos.data_inicio/data_fim e agenda_bloqueios: já são gravados em Brasília;
 --   * colunas TIMESTAMP (pagamentos, agendamentos.created_at, pets...): o MySQL guarda em UTC
 --     e converte sozinho para o fuso da sessão.
+-- O modo de atualização segura do Workbench recusa UPDATE em todas as linhas; vale só nesta sessão.
+SET SQL_SAFE_UPDATES = 0;
+
 START TRANSACTION;
 
 UPDATE pedidos SET
@@ -40,3 +43,5 @@ UPDATE lojas_mercadopago SET
     updated_at = updated_at;
 
 COMMIT;
+
+SET SQL_SAFE_UPDATES = 1;
