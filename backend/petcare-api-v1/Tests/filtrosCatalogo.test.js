@@ -45,8 +45,10 @@ test('GET /lojas?entrega=1 lista só lojas com entrega ativa', async (t) => {
     const consultas = bancoVazio(t);
     const r = await comServidor('/lojas', lojasRoutes, (b) => pedir(b, 'GET', '/lojas?entrega=1'));
     assert.equal(r.status, 200);
-    assert.match(contagens(consultas)[0].sql, /entrega_ativa = 1/);
-    assert.match(selects(consultas)[0].sql, /entrega_ativa = 1/);
+    // Só as que entregam de verdade: entrega ativada e loja localizada no mapa.
+    const entregaDeVerdade = /entrega_ativa = 1 AND latitude IS NOT NULL AND longitude IS NOT NULL/;
+    assert.match(contagens(consultas)[0].sql, entregaDeVerdade);
+    assert.match(selects(consultas)[0].sql, entregaDeVerdade);
 });
 
 test('GET /servicos?tipo=banho_tosa filtra pelo nome do serviço (banho, tosa)', async (t) => {

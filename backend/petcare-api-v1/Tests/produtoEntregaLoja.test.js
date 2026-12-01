@@ -23,7 +23,8 @@ test('produto traz se a loja faz entrega', async (t) => {
 
     assert.equal((await buscar(5)).loja.entrega_ativa, true);
     assert.equal((await buscar(6)).loja.entrega_ativa, false);
-    assert.match(consultas[0].sql, /l\.entrega_ativa AS loja_entrega_ativa/);
+    // Loja sem coordenadas não consegue calcular frete: conta como "não entrega".
+    assert.match(consultas[0].sql, /\(l\.entrega_ativa = 1 AND l\.latitude IS NOT NULL AND l\.longitude IS NOT NULL\) AS loja_entrega_ativa/);
 });
 
 test('listas de produtos continuam sem o campo (a consulta não o traz)', async (t) => {

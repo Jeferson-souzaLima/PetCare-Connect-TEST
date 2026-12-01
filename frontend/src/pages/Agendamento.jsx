@@ -1,5 +1,5 @@
 import { API_URL } from "@/services/apiUrl";
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
@@ -16,8 +16,7 @@ import {
   AgendamentoErro,
 } from "../components/agendamento/EstadosAgendamento";
 import { useDadosAgendamento } from "../hooks/useDadosAgendamento";
-import { calcularFrete as calcularFreteApi } from "../services/freteService";
-import { obterLocalizacaoAtual } from "../utils/localizacao";
+import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import { dataLocalISO } from "../utils/formatadores";
 import { enderecoEmTexto } from "../utils/endereco";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
@@ -38,7 +37,6 @@ export default function Agendamento() {
     possuiEnderecoPerfil,
     carregandoPerfil,
     coordenadasEntrega,
-    setCoordenadasEntrega,
   } = useDadosAgendamento(lojaId, servicoId);
 
   const [petSelecionado, setPetSelecionado] = useState("");
@@ -60,13 +58,12 @@ export default function Agendamento() {
   // FRETE / LOCALIZAÇÃO
   // ==========================================================
 
-  const [frete, setFrete] = useState(0);
-  // Só com o valor calculado pela API a busca e entrega pode ser confirmada.
-  const [freteCalculado, setFreteCalculado] = useState(false);
-  const [calculandoFrete, setCalculandoFrete] = useState(false);
-  const [usandoLocalizacao, setUsandoLocalizacao] = useState(false);
-  const [usouLocalizacaoAtual, setUsouLocalizacaoAtual] = useState(false);
-  const [mensagemLocalizacao, setMensagemLocalizacao] = useState("");
+  // Um valor só (buscar e devolver), calculado pela API para o local do app ou o da conta.
+  const frete = useFreteEntrega({
+    lojaId: Number(lojaId),
+    ativo: transporte === "com",
+    coordenadasConta: coordenadasEntrega,
+  });
 
   // ==========================================================
   // DATA MÍNIMA
@@ -88,35 +85,6 @@ export default function Agendamento() {
     data &&
     hora &&
     transporte;
-
-  // ==========================================================
-  // LOCALIZAÇÃO ATUAL
-  // ==========================================================
-
-  async function usarLocalizacaoAtual() {
-    setUsandoLocalizacao(true);
-    setMensagemLocalizacao("");
-    setErro(null);
-
-    try {
-      const coordenadas = await obterLocalizacaoAtual();
-
-      setCoordenadasEntrega(coordenadas);
-      setUsouLocalizacaoAtual(true);
-
-      setMensagemLocalizacao(
-        "Localização atual definida para o cálculo da busca e entrega."
-      );
-    } catch (error) {
-      console.error("Erro ao obter localização:", error);
-
-      setErro(
-        "Não foi possível obter sua localização. Permita o acesso à localização no navegador."
-      );
-    } finally {
-      setUsandoLocalizacao(false);
-    }
-  }
 
   // ==========================================================
   // CARREGAR HORÁRIOS
@@ -178,62 +146,6 @@ export default function Agendamento() {
   }
 
   // ==========================================================
-  // CALCULAR FRETE REAL
-  // ==========================================================
-
-  const calcularFrete = useCallback(async () => {
-    setFrete(0);
-    setFreteCalculado(false);
-
-    if (
-      transporte !== "com" ||
-      !lojaId ||
-      !coordenadasEntrega?.latitude ||
-      !coordenadasEntrega?.longitude
-    ) {
-      setCalculandoFrete(false);
-      return;
-    }
-
-    try {
-      setCalculandoFrete(true);
-      setErro(null);
-
-      const resultado = await calcularFreteApi({
-        lojaId: Number(lojaId),
-        latitude: coordenadasEntrega.latitude,
-        longitude: coordenadasEntrega.longitude,
-      });
-
-      setFrete(resultado.frete);
-      setFreteCalculado(true);
-    } catch (error) {
-      // Fora do raio ou loja sem entrega (4xx) é regra de negócio: só avisa o cliente.
-      const status = error.response?.status;
-      if (!status || status >= 500) {
-        console.error("Erro ao calcular frete:", status ?? error.message);
-      }
-
-      setErro(
-        error.response?.data?.mensagem ||
-          "Não foi possível calcular o valor da busca e entrega."
-      );
-    } finally {
-      setCalculandoFrete(false);
-    }
-  }, [
-    transporte,
-    lojaId,
-    coordenadasEntrega?.latitude,
-    coordenadasEntrega?.longitude,
-    setErro,
-  ]);
-
-  useEffect(() => {
-    calcularFrete();
-  }, [calcularFrete]);
-
-  // ==========================================================
   // PREÇOS
   // ==========================================================
 
@@ -241,7 +153,7 @@ export default function Agendamento() {
 
   const total =
     precoServico +
-    (transporte === "com" ? Number(frete || 0) : 0);
+    (transporte === "com" && frete.pronto ? Number(frete.frete) : 0);
 
   // ==========================================================
   // AGENDAR
@@ -263,23 +175,9 @@ export default function Agendamento() {
       return;
     }
 
-    if (transporte === "com") {
-      if (!coordenadasEntrega) {
-        alert(
-          "Defina sua localização para calcular o valor da busca e entrega."
-        );
-        return;
-      }
-
-      if (calculandoFrete) {
-        alert("Aguarde o cálculo da busca e entrega.");
-        return;
-      }
-
-      if (!freteCalculado) {
-        alert("A busca e entrega não está disponível para este endereço.");
-        return;
-      }
+    if (transporte === "com" && !frete.pronto) {
+      alert(frete.mensagem || "Defina o local da busca e entrega para calcular o valor.");
+      return;
     }
 
     const buscaEntrega = transporte === "com";
@@ -322,9 +220,10 @@ export default function Agendamento() {
             // O valor é recalculado pela API a partir da localização.
             busca_entrega: buscaEntrega,
             ...(buscaEntrega && {
-              latitude: coordenadasEntrega.latitude,
-              longitude: coordenadasEntrega.longitude,
-              endereco_busca: usouLocalizacaoAtual ? null : enderecoEmTexto(endereco) || null,
+              latitude: frete.local.latitude,
+              longitude: frete.local.longitude,
+              // Calculado pelo endereço da conta: a loja recebe o endereço; senão, o ponto no mapa.
+              endereco_busca: ["conta", "perfil"].includes(frete.local.origem) ? enderecoEmTexto(endereco) || null : null,
             }),
           }),
         }
@@ -409,7 +308,7 @@ export default function Agendamento() {
   }
 
   const aguardandoEntrega =
-    transporte === "com" && (!coordenadasEntrega || calculandoFrete || !freteCalculado);
+    transporte === "com" && !frete.pronto;
 
   // Sem Mercado Pago conectado a loja não recebe o pagamento: o agendamento fica bloqueado.
   const recebeOnline = loja?.recebe_online !== false;
@@ -472,11 +371,7 @@ export default function Agendamento() {
           carregandoPerfil={carregandoPerfil}
           possuiEnderecoPerfil={possuiEnderecoPerfil}
           endereco={endereco}
-          coordenadasEntrega={coordenadasEntrega}
-          usandoLocalizacao={usandoLocalizacao}
-          usarLocalizacaoAtual={usarLocalizacaoAtual}
-          mensagemLocalizacao={mensagemLocalizacao}
-          calculandoFrete={calculandoFrete}
+          frete={frete}
         />
 
         <CampoObservacoes
@@ -495,8 +390,6 @@ export default function Agendamento() {
           observacoes={observacoes}
           precoServico={precoServico}
           frete={frete}
-          freteCalculado={freteCalculado}
-          calculandoFrete={calculandoFrete}
           total={total}
           erro={erro}
         />

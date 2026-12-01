@@ -57,12 +57,19 @@ function validarDadosLoja(dados) {
     }
     if (loja.cnpj && !cnpjValido(loja.cnpj)) return { erro: 'Informe um CNPJ válido.' };
     loja.entrega_ativa = dados.entrega_ativa === true || dados.entrega_ativa === 1 || dados.entrega_ativa === '1';
-    for (const campo of ['taxa_entrega_fixa', 'taxa_entrega_por_km', 'raio_entrega_km']) {
-        const valor = Number(dados[campo] ?? (campo === 'raio_entrega_km' ? 10 : 0));
-        if (!Number.isFinite(valor) || valor < 0 || (campo === 'raio_entrega_km' && valor === 0)) return { erro: `O campo ${campo} é inválido.` };
-        loja[campo] = valor;
+    for (const [campo, regra] of Object.entries(REGRAS_ENTREGA)) {
+        const valor = Number(dados[campo] ?? regra.padrao);
+        if (!Number.isFinite(valor) || valor < regra.minimo || valor > regra.maximo) return { erro: regra.erro };
+        loja[campo] = Math.round(valor * 100) / 100;
     }
     return { loja };
 }
+
+// Frete = taxa fixa + valor por km × distância, até o raio. Limites evitam valores digitados por engano.
+const REGRAS_ENTREGA = {
+    taxa_entrega_fixa: { padrao: 0, minimo: 0, maximo: 500, erro: 'A taxa fixa da entrega deve ficar entre R$ 0 e R$ 500.' },
+    taxa_entrega_por_km: { padrao: 0, minimo: 0, maximo: 50, erro: 'O valor por km deve ficar entre R$ 0 e R$ 50.' },
+    raio_entrega_km: { padrao: 10, minimo: 0.5, maximo: 100, erro: 'A distância máxima de entrega deve ficar entre 0,5 e 100 km.' }
+};
 
 module.exports = { validarDadosLoja, cnpjValido, somenteDigitos };

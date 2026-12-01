@@ -146,6 +146,5 @@ export function useDadosAgendamento(lojaId, servicoId) {
     possuiEnderecoPerfil,
     carregandoPerfil,
     coordenadasEntrega,
-    setCoordenadasEntrega,
   };
 }

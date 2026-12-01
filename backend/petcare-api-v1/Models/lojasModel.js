@@ -1,4 +1,5 @@
 const db = require('../db');
+const { entregaDisponivelSql } = require('../utils/entregaLoja');
 
 /*
  * Campos que qualquer visitante pode ver. Ficam de fora usuario_id, CNPJ,
@@ -6,7 +7,7 @@ const db = require('../db');
  */
 const CAMPOS_PUBLICOS = `
     id, nome_fantasia, descricao, imagem, endereco, cep, cidade, uf,
-    entrega_ativa, taxa_entrega_fixa, taxa_entrega_por_km, raio_entrega_km
+    ${entregaDisponivelSql()} AS entrega_ativa, taxa_entrega_fixa, taxa_entrega_por_km, raio_entrega_km
 `;
 
 // recebe_online: a loja conectou o Mercado Pago (sem isso o cliente não consegue pagar).
@@ -34,7 +35,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
 
     const offset = (page - 1) * limit;
     const termo = filtros.termo ?? { sql: '', valores: [] };
-    const condicoes = `ativo = 1${filtros.soComEntrega ? ' AND entrega_ativa = 1' : ''}${termo.sql}`;
+    const condicoes = `ativo = 1${filtros.soComEntrega ? ` AND ${entregaDisponivelSql()}` : ''}${termo.sql}`;
 
     const queryTotal = `
         SELECT COUNT(*) AS total
