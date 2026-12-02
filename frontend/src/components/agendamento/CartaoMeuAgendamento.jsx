@@ -1,8 +1,10 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronDown, Clock, MapPin, PawPrint, Store } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Clock, Info, MapPin, PawPrint, Store } from "lucide-react";
 import { formatarMoeda } from "@/utils/formatadores";
 import { aguardandoConclusao, statusAgendamento } from "@/utils/statusAgendamento";
+import { getMediaUrl } from "@/services/mediaUrl";
+import { imagemPadraoPet } from "@/utils/pets";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
 
@@ -11,6 +13,32 @@ function Linha({ icone: Icone, children }) {
     <p className="flex items-start gap-2 text-sm text-pc-texto-suave">
       <Icone size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-pc-verde-700" />
       <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </p>
+  );
+}
+
+/** Foto redonda do pet; sem foto (ou se não carregar), a ilustração de cachorro ou gato. */
+function FotoPet({ agendamento }) {
+  const [falhou, setFalhou] = useState(false);
+  const padrao = imagemPadraoPet(agendamento.pet_especie);
+  const src = falhou ? padrao : getMediaUrl(agendamento.pet_imagem, padrao);
+  return (
+    <img
+      src={src}
+      alt={agendamento.pet_nome ? `Foto de ${agendamento.pet_nome}` : ""}
+      loading="lazy"
+      onError={() => setFalhou(true)}
+      className="h-[72px] w-[72px] shrink-0 rounded-full bg-pc-verde-100 object-cover sm:h-24 sm:w-24"
+    />
+  );
+}
+
+/** Pet, data e hora numa linha, separados por divisórias. Só o nome do pet encolhe (com reticências). */
+function Resumo({ icone: Icone, encolhe = false, children }) {
+  return (
+    <p className={`flex items-center gap-1.5 px-2 text-sm text-pc-texto first:pl-0 last:pr-0 sm:gap-2 sm:px-4 sm:text-base ${encolhe ? "min-w-0 flex-1" : "shrink-0"}`}>
+      <Icone size={20} aria-hidden="true" className="shrink-0 text-pc-verde-700" />
+      <span className={encolhe ? "truncate" : ""}>{children}</span>
     </p>
   );
 }
@@ -27,26 +55,33 @@ export function CartaoMeuAgendamento({ agendamento, novo, podeCancelar, cancelan
     .join(", ");
 
   return (
-    <article className="rounded-pc-card bg-white p-4 shadow-pc-card sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-bold text-pc-texto">{agendamento.servico_nome}</h2>
-          <p className="mt-0.5 text-sm text-pc-texto-suave">{agendamento.nome_fantasia}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className={`rounded-pc-pill px-2.5 py-1 text-xs font-semibold ${status.classe}`}>{status.rotulo}</span>
-          {novo && <span className="rounded-pc-pill bg-pc-lima/30 px-2 py-0.5 text-[10px] font-bold uppercase text-pc-verde-900">Novo</span>}
+    <article className="rounded-[22px] bg-white p-4 shadow-pc-card sm:p-5">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <FotoPet agendamento={agendamento} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="min-w-0 text-base font-bold text-pc-texto [overflow-wrap:anywhere] sm:text-lg">{agendamento.servico_nome}</h2>
+            <span className={`inline-flex max-w-[8.5rem] shrink-0 items-center gap-1 rounded-2xl px-2.5 py-1 text-center text-xs font-semibold leading-tight sm:max-w-[9.5rem] sm:gap-1.5 sm:px-3 sm:text-sm ${status.classe}`}>
+              {status.ok && <Check size={16} strokeWidth={3} aria-hidden="true" className="shrink-0" />}
+              {status.rotulo}
+            </span>
+          </div>
+          <p className="mt-1 truncate text-pc-texto-suave">{agendamento.nome_fantasia}</p>
+          {novo && <span className="mt-1 inline-block rounded-pc-pill bg-pc-lima/30 px-2 py-0.5 text-[10px] font-bold uppercase text-pc-verde-900">Novo</span>}
         </div>
       </div>
 
-      <div className="mt-3 grid gap-1.5 sm:grid-cols-3">
-        <Linha icone={PawPrint}>{agendamento.pet_nome}{comBuscaEntrega ? " · busca e entrega" : ""}</Linha>
-        <Linha icone={CalendarDays}>{inicio.toLocaleDateString("pt-BR")}</Linha>
-        <Linha icone={Clock}>{inicio.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</Linha>
+      <div className="mt-4 flex items-center divide-x divide-gray-200 border-t border-gray-100 pt-4">
+        <Resumo icone={PawPrint} encolhe>{agendamento.pet_nome}{comBuscaEntrega ? " · busca e entrega" : ""}</Resumo>
+        <Resumo icone={CalendarDays}>{inicio.toLocaleDateString("pt-BR")}</Resumo>
+        <Resumo icone={Clock}>{inicio.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</Resumo>
       </div>
 
       {aguardandoConclusao(agendamento) && (
-        <p className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800">O horário já passou. A loja ainda vai concluir o atendimento.</p>
+        <p className="mt-4 flex items-start gap-3 rounded-2xl bg-pc-verde-100 px-4 py-3 text-sm text-pc-texto">
+          <Info size={22} aria-hidden="true" className="shrink-0 text-pc-verde-700" />
+          O horário já passou. A loja ainda vai concluir o atendimento.
+        </p>
       )}
 
       <button
@@ -54,10 +89,10 @@ export function CartaoMeuAgendamento({ agendamento, novo, podeCancelar, cancelan
         onClick={() => setAberto((valor) => !valor)}
         aria-expanded={aberto}
         aria-controls={idDetalhes}
-        className={`mt-3 flex min-h-[44px] items-center gap-1 rounded-lg text-sm font-semibold text-pc-verde-700 hover:underline ${FOCO}`}
+        className={`mx-auto mt-3 flex min-h-[44px] items-center gap-1.5 rounded-lg font-semibold text-pc-verde-700 hover:underline ${FOCO}`}
       >
         {aberto ? "Ocultar detalhes" : "Ver detalhes"}
-        <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${aberto ? "rotate-180" : ""}`} />
+        <ChevronDown size={20} aria-hidden="true" className={`transition-transform ${aberto ? "rotate-180" : ""}`} />
       </button>
 
       {aberto && (
