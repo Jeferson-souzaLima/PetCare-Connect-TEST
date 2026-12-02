@@ -171,7 +171,14 @@ exports.getMeusPedidosCompletos = (usuario_id, callback) => {
             i.item_id AS produto_id,
             i.nome_item,
             i.preco_unitario,
-            i.quantidade
+            i.quantidade,
+            -- Foto principal do produto (a primeira, se nenhuma for principal).
+            CASE WHEN i.tipo = 'produto' THEN (
+                SELECT pi.caminho FROM produtoimagens pi
+                WHERE pi.produto_id = i.item_id
+                ORDER BY pi.principal DESC, pi.id ASC
+                LIMIT 1
+            ) END AS imagem
         FROM pedidos p
         INNER JOIN lojas l
             ON l.id = p.loja_id
