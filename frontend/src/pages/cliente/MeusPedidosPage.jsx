@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Package } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import MensagemStatus from "@/components/ui/MensagemStatus";
 import { AvisoPedidos } from "@/components/meus-pedidos/elementosPedido";
 import { CartaoMeuPedido } from "@/components/meus-pedidos/CartaoMeuPedido";
@@ -15,11 +15,21 @@ export default function MeusPedidosPage() {
       <div className="mx-auto max-w-3xl px-4 py-4 md:py-8">
         <AvisoPedidos />
 
-        <h1 className="mt-8 flex items-center gap-3 text-3xl font-bold text-pc-verde-700">
-          <Package size={40} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
-          Meus pedidos
-        </h1>
-        <p className="mt-2 text-pc-texto">Acompanhe seus pedidos e histórico.</p>
+        <Link
+          to="/"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-semibold text-pc-verde-700 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40"
+        >
+          <ArrowLeft size={18} aria-hidden="true" />
+          Voltar para o início
+        </Link>
+
+        <div className="mt-3 flex items-center gap-4">
+          <img src="/midia/site/pedidos/meus-pedidos.webp" alt="" className="h-24 w-24 shrink-0 object-contain sm:h-28 sm:w-28" />
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold leading-tight text-pc-verde-700">Meus pedidos</h1>
+            <p className="mt-1 text-sm text-pc-texto-suave">Acompanhe seus pedidos e histórico.</p>
+          </div>
+        </div>
 
         <div className="mt-6 space-y-4">
           {estado === "carregando" && <p className="py-10 text-center text-pc-texto-suave">Carregando pedidos...</p>}
