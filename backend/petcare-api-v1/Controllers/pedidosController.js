@@ -55,7 +55,8 @@ exports.getMeusPedidos = (req, res) => {
                 produto_id: item.produto_id,
                 nome_item: item.nome_item,
                 preco_unitario: Number(item.preco_unitario),
-                quantidade: item.quantidade
+                quantidade: item.quantidade,
+                imagem: item.imagem || null
             });
         });
 

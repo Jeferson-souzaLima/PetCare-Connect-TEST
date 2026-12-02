@@ -20,6 +20,12 @@ export function formatarDataISO(dataISO) {
   return new Date(`${dataISO}T00:00:00`).toLocaleDateString("pt-BR");
 }
 
+/** Só a data (ex.: 28/11/2026), ou "data não disponível" quando o valor não é uma data. */
+export function formatarData(data) {
+  const valor = data ? new Date(data) : null;
+  return valor && !Number.isNaN(valor.getTime()) ? valor.toLocaleDateString("pt-BR") : "data não disponível";
+}
+
 /** Data e hora curtas (ex.: 03/11/2026 10:47). */
 export function formatarDataHora(data) {
   if (!data) {

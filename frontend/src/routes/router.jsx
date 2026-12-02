@@ -27,6 +27,7 @@ import MeusAgendamentosPage from "../pages/cliente/MeusAgendamentosPage";
 import FavoritosPage from "../pages/cliente/FavoritosPage";
 import PagamentoRetornoPage from "../pages/PagamentoRetornoPage";
 import MeusPedidosPage from "../pages/cliente/MeusPedidosPage";
+import DetalhePedidoPage from "../pages/cliente/DetalhePedidoPage";
 
 // Lojista
 import PainelLojistaPage from "../pages/lojista/PainelLojistaPage";
@@ -120,6 +121,14 @@ export const router = createBrowserRouter([
         element: (
           <PrivateRoute role="cliente">
             <MeusPedidosPage />
+          </PrivateRoute>
+        ),
+      },
+      {
+        path: "/meus-pedidos/:id",
+        element: (
+          <PrivateRoute role="cliente">
+            <DetalhePedidoPage />
           </PrivateRoute>
         ),
       },
