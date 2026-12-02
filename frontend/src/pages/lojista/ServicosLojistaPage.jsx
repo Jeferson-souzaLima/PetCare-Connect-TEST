@@ -1,14 +1,29 @@
 import { useEffect, useState } from "react";
 import api from "@/services/api";
-import { formatarMoeda } from "@/utils/formatadores";
+import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
+import { imagemPadraoServico } from "@/utils/servicos";
 import { CAMPO, ROTULO } from "@/components/lojista/estilosFormulario";
+import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
+import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
-import { FaArrowLeft, FaPlus, FaEdit, FaTrash } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+
+const ILUSTRACAO_SERVICOS = "/midia/site/home/categoria-servicos.webp";
+
+/** Foto padrão do tipo do serviço (banho, tosa, vacina...); sem tipo, a ilustração de serviços. */
+function ImagemServico({ nome }) {
+  const foto = imagemPadraoServico(nome);
+  return foto ? (
+    <img src={foto.celular} alt="" loading="lazy" className={`h-24 w-24 shrink-0 rounded-xl object-cover ${foto.foco}`} />
+  ) : (
+    <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-pc-verde-100">
+      <img src={ILUSTRACAO_SERVICOS} alt="" className="h-16 w-16 object-contain" />
+    </span>
+  );
+}
 
 export default function ServicosLojistaPage() {
   const { usuario } = useAuth();
-  const navigate = useNavigate();
+  const [busca, setBusca] = useState("");
 
   const [servicos, setServicos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -91,11 +106,11 @@ export default function ServicosLojistaPage() {
   // ===============================
   // DELETAR
   // ===============================
-  const deletarServico = async (id) => {
-    if (!window.confirm("Deseja excluir este serviço?")) return;
+  const deletarServico = async (servico) => {
+    if (!window.confirm(`Deseja excluir "${servico.nome}"?`)) return;
 
     try {
-      await api.delete(`/servicos/${id}`);
+      await api.delete(`/servicos/${servico.id}`);
       carregarServicos();
     } catch {
       alert("Erro ao deletar serviço");
@@ -121,88 +136,29 @@ export default function ServicosLojistaPage() {
     return <p className="text-center mt-10">Usuário não logado.</p>;
   }
 
+  const servicosVisiveis = filtrarPorNome(servicos, busca);
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
+      <CabecalhoCatalogo titulo="Meus Serviços" subtitulo="Gerencie os serviços da sua loja." imagem={ILUSTRACAO_SERVICOS} />
+      <BarraCatalogo rotuloNovo="Novo Serviço" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar serviço..." />
 
-      {/* HEADER */}
-      <header className="rounded-b-3xl bg-gradient-to-r from-green-200 to-green-300 p-8 shadow-md sm:p-10">
-        <button
-          type="button"
-          onClick={() => navigate("/perfil-lojista")}
-          className="mb-5 flex items-center gap-2 text-sm font-semibold text-green-900 hover:underline"
-        >
-          <FaArrowLeft />
-          Voltar ao painel
-        </button>
+      <ListaCatalogo rotulo="Serviços" carregando={loading} total={servicos.length} itens={servicosVisiveis} busca={busca} vazio="Nenhum serviço cadastrado.">
+        {servicosVisiveis.map((servico) => (
+          <CartaoItemCatalogo
+            key={servico.id}
+            item={servico}
+            imagem={<ImagemServico nome={servico.nome} />}
+            detalhe={`${servico.duracao_min} min`}
+            selo={seloDoItem(servico)}
+            aoEditar={editarServico}
+            aoAlternarAtivo={toggleAtivo}
+            aoExcluir={deletarServico}
+          />
+        ))}
+      </ListaCatalogo>
 
-        <h1 className="text-3xl font-bold text-green-900">
-          Meus Serviços
-        </h1>
-
-        <p className="mt-2 text-green-800">
-          Gerencie os serviços da sua loja.
-        </p>
-      </header>
-
-      {/* BOTÃO NOVO */}
-      <div className="px-4">
-        <button
-          onClick={abrirNovo}
-          className="flex items-center gap-2 bg-[#0E5617] text-white px-4 py-2 rounded-xl hover:bg-green-800 transition"
-        >
-          <FaPlus />
-          Novo Serviço
-        </button>
-      </div>
-
-      {/* LISTA */}
-      <section className="grid gap-3 px-4">
-        {loading ? (
-          <p>Carregando...</p>
-        ) : servicos.length === 0 ? (
-          <p>Nenhum serviço cadastrado.</p>
-        ) : (
-          servicos.map((servico) => (
-            <div
-              key={servico.id}
-              className="flex justify-between items-center p-4 bg-white shadow rounded-xl hover:bg-green-50 transition"
-            >
-              <div>
-                <p className="font-semibold text-green-900">
-                  {servico.nome}
-                </p>
-                <p className="text-sm text-gray-600">
-                  {formatarMoeda(servico.preco)} • {servico.duracao_min} min
-                </p>
-                <span
-                  className={`text-xs font-semibold ${
-                    servico.ativo
-                      ? "text-green-600"
-                      : "text-red-500"
-                  }`}
-                >
-                  {servico.ativo ? "Ativo" : "Inativo"}
-                </span>
-              </div>
-
-              <div className="flex gap-3 text-green-900">
-                <button onClick={() => editarServico(servico)}>
-                  <FaEdit />
-                </button>
-                <button onClick={() => deletarServico(servico.id)}>
-                  <FaTrash />
-                </button>
-                <button
-                  onClick={() => toggleAtivo(servico)}
-                  className="text-xs bg-green-900 text-white px-2 py-1 rounded"
-                >
-                  {servico.ativo ? "Desativar" : "Ativar"}
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </section>
+      <DicaCatalogo texto="Mantenha seus serviços, preços e durações atualizados para os clientes agendarem com confiança." />
 
       {/* MODAL */}
       {showModal && (

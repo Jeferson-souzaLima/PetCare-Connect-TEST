@@ -1,11 +1,12 @@
 import { getMediaUrl, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { useEffect, useState } from "react";
 import api from "@/services/api";
-import { formatarMoeda } from "@/utils/formatadores";
+import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
 import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
+import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
+import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
-import { FaArrowLeft, FaPlus, FaEdit, FaTrash, FaImage } from "react-icons/fa"; 
-import { useNavigate } from "react-router-dom";
+import { FaTrash, FaImage } from "react-icons/fa";
 import { prepararImagens } from "@/utils/prepararImagem";
 
 /** Mensagem da API ("mensagem" ou "message") ou do preparo da imagem. */
@@ -15,8 +16,8 @@ function mensagemDoErro(erro) {
 
 export default function ProdutosLojistaPage() {
   const { usuario, token } = useAuth();
-  const navigate = useNavigate();
   const [produtos, setProdutos] = useState([]);
+  const [busca, setBusca] = useState("");
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -142,10 +143,14 @@ export default function ProdutosLojistaPage() {
   // ===============================
   // Deletar Produto
   // ===============================
-  const deletarProduto = async (id) => {
-    if (!window.confirm("Deseja excluir este produto?")) return;
-    await api.delete(`/produtos/${id}`);
-    carregarProdutos();
+  const deletarProduto = async (produto) => {
+    if (!window.confirm(`Deseja excluir "${produto.nome}"?`)) return;
+    try {
+      await api.delete(`/produtos/${produto.id}`);
+      carregarProdutos();
+    } catch (erro) {
+      alert(erro?.response?.data?.mensagem || erro?.response?.data?.message || "Erro ao excluir produto.");
+    }
   };
 
   // ===============================
@@ -221,100 +226,37 @@ export default function ProdutosLojistaPage() {
     return <p className="text-center mt-10">Usuário não logado.</p>;
   }
 
+  const produtosVisiveis = filtrarPorNome(produtos, busca);
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
 
-      {/* HEADER */}
-      <header className="rounded-b-3xl bg-gradient-to-r from-green-200 to-green-300 p-8 shadow-md sm:p-10">
-        <button
-          type="button"
-          onClick={() => navigate("/perfil-lojista")}
-          className="mb-5 flex items-center gap-2 text-sm font-semibold text-green-900 hover:underline"
-        >
-          <FaArrowLeft />
-          Voltar ao painel
-        </button>
+      <CabecalhoCatalogo titulo="Meus Produtos" subtitulo="Gerencie os produtos da sua loja." imagem="/midia/site/lojista/produtos.webp" />
+      <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." />
 
-        <h1 className="text-3xl font-bold text-green-900">
-          Meus Produtos
-        </h1>
+      <ListaCatalogo rotulo="Produtos" carregando={loading} total={produtos.length} itens={produtosVisiveis} busca={busca} vazio="Nenhum produto cadastrado.">
+        {produtosVisiveis.map((produto) => (
+          <CartaoItemCatalogo
+            key={produto.id}
+            item={produto}
+            imagem={
+              <img
+                src={getMediaUrl(produto.imagens?.[0]?.caminho, IMAGEM_PADRAO_PRODUTO)}
+                alt=""
+                loading="lazy"
+                className="h-24 w-24 shrink-0 rounded-xl object-contain"
+              />
+            }
+            detalhe={`${Number(produto.estoque) || 0} em estoque`}
+            selo={seloDoItem(produto, { controlaEstoque: true })}
+            aoEditar={editarProduto}
+            aoAlternarAtivo={toggleAtivo}
+            aoExcluir={deletarProduto}
+          />
+        ))}
+      </ListaCatalogo>
 
-        <p className="mt-2 text-green-800">
-          Gerencie os produtos da sua loja.
-        </p>
-      </header>
-
-      {/* BOTÃO NOVO */}
-      <div className="px-4">
-        <button
-          onClick={abrirNovo}
-          className="flex items-center gap-2 bg-[#0E5617] text-white px-4 py-2 rounded-xl hover:bg-green-800 transition"
-        >
-          <FaPlus />
-          Novo Produto
-        </button>
-      </div>
-
-      {/* LISTA */}
-      <section className="grid gap-3 px-4">
-        {loading ? (
-          <p>Carregando...</p>
-        ) : produtos.length === 0 ? (
-          <p>Nenhum produto cadastrado.</p>
-        ) : (
-          produtos.map((produto) => (
-            <div
-              key={produto.id}
-              className="flex justify-between items-center p-4 bg-white shadow rounded-xl hover:bg-green-50 transition"
-            >
-              <div className="flex gap-4 items-center">
-                <img
-                  src={getMediaUrl(produto.imagens?.[0]?.caminho, IMAGEM_PADRAO_PRODUTO)}
-                  alt={produto.nome}
-                  className="w-24 h-24 rounded-xl object-cover flex-shrink-0"
-                />
-
-                <div>
-                  <p className="font-semibold text-green-900">{produto.nome}</p>
-                  <p className="text-sm text-gray-600">
-                    {formatarMoeda(produto.preco)} • {produto.estoque} em estoque
-                  </p>
-                  <span
-                    className={`text-xs font-semibold ${
-                      produto.ativo
-                        ? "text-green-600"
-                        : "text-red-500"
-                    }`}
-                  >
-                    {produto.ativo ? "Ativo" : "Inativo"}
-                  </span>
-                  {/* Ativo e sem estoque: aparece na vitrine como esgotado. */}
-                  {produto.ativo && Number(produto.estoque) <= 0 && (
-                    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                      Sem estoque
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex gap-3 text-green-900">
-                <button
-                  onClick={() => toggleAtivo(produto)}
-                  className="text-xs bg-green-900 text-white px-2 py-1 rounded"
-                >
-                  {produto.ativo ? "Desativar" : "Ativar"}
-                </button>
-                <button onClick={() => editarProduto(produto)}>
-                  <FaEdit />
-                </button>
-                <button onClick={() => deletarProduto(produto.id)}>
-                  <FaTrash />
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </section>
+      <DicaCatalogo texto="Mantenha seus produtos sempre atualizados para oferecer a melhor experiência aos clientes." />
 
       {/* MODAL */}
       {showModal && (

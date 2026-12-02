@@ -1,13 +1,18 @@
-import { ArrowDown, ArrowUp, CalendarDays, Package, ShoppingCart, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowDown, ArrowUp, CalendarDays, ChevronRight, Package, ShoppingCart, Users } from "lucide-react";
 import { formatarMoeda } from "@/utils/formatadores";
 import { descreverVariacao } from "@/utils/painelLojista";
 
+// destino: página aberta ao tocar no cartão. Vendas não abre nada (o gráfico logo abaixo detalha);
+// Novos Clientes também não, até existir a página de clientes.
 const CARTOES = [
   { id: "vendas", titulo: "Vendas", detalhe: "(30 dias)", icone: ShoppingCart, formatar: formatarMoeda },
-  { id: "agendamentos", titulo: "Agendamentos", icone: CalendarDays },
-  { id: "pedidos", titulo: "Pedidos", icone: Package },
+  { id: "agendamentos", titulo: "Agendamentos", icone: CalendarDays, destino: "/lojista/agenda" },
+  { id: "pedidos", titulo: "Pedidos", icone: Package, destino: "/lojista/pedidos" },
   { id: "novos_clientes", titulo: "Novos Clientes", icone: Users },
 ];
+
+const CARTAO = "flex items-center gap-3 rounded-pc-card bg-white p-3 shadow-pc-card sm:gap-4 sm:p-5";
 
 const COR_TENDENCIA = { alta: "text-green-700", baixa: "text-red-700", estavel: "text-pc-texto-suave" };
 
@@ -29,10 +34,10 @@ function Variacao({ variacao }) {
 export function CartoesIndicadores({ indicadores, carregando }) {
   return (
     <section aria-label="Indicadores dos últimos 30 dias" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      {CARTOES.map(({ id, titulo, detalhe, icone: Icone, formatar = String }) => {
+      {CARTOES.map(({ id, titulo, detalhe, icone: Icone, formatar = String, destino }) => {
         const indicador = indicadores?.[id];
-        return (
-          <article key={id} className="flex items-center gap-3 rounded-pc-card bg-white p-3 shadow-pc-card sm:gap-4 sm:p-5">
+        const conteudo = (
+          <>
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E2F2E4] sm:h-14 sm:w-14">
               <Icone aria-hidden="true" className="h-6 w-6 text-pc-verde-700 sm:h-7 sm:w-7" />
             </span>
@@ -47,6 +52,20 @@ export function CartoesIndicadores({ indicadores, carregando }) {
                 {!carregando && indicador && <Variacao variacao={indicador.variacao} />}
               </div>
             </div>
+            {destino && <ChevronRight aria-hidden="true" className="hidden h-5 w-5 shrink-0 text-pc-texto-suave sm:block" />}
+          </>
+        );
+        return destino ? (
+          <Link
+            key={id}
+            to={destino}
+            className={`${CARTAO} transition hover:bg-pc-verde-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-lima/60`}
+          >
+            {conteudo}
+          </Link>
+        ) : (
+          <article key={id} className={CARTAO}>
+            {conteudo}
           </article>
         );
       })}
