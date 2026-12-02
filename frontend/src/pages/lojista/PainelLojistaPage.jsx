@@ -1,7 +1,6 @@
 import { useOutletContext } from "react-router-dom";
 import AvisoLojaPendente from "@/components/perfil/AvisoLojaPendente";
 import { AcoesRapidas } from "@/components/lojista/painel/AcoesRapidas";
-import { AtalhosLojista } from "@/components/lojista/painel/AtalhosLojista";
 import { BannerBoasVindas } from "@/components/lojista/painel/BannerBoasVindas";
 import { CartoesIndicadores } from "@/components/lojista/painel/CartoesIndicadores";
 import { FaixaDistribuidores } from "@/components/lojista/painel/FaixaDistribuidores";
@@ -18,7 +17,6 @@ export default function PainelLojistaPage() {
     <div className="space-y-4 sm:space-y-5">
       <AvisoLojaPendente loja={loja} />
       <BannerBoasVindas />
-      <AtalhosLojista />
 
       {painel.estado === "erro" && (
         <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
