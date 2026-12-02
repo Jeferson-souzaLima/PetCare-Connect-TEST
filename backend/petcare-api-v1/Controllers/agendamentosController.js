@@ -756,7 +756,12 @@ exports.getMeusAgendamentos = (req, res) => {
             l.imagem AS loja_imagem,
             l.endereco AS loja_endereco,
             l.cidade AS loja_cidade,
-            l.uf AS loja_uf
+            l.uf AS loja_uf,
+
+            -- Foto e espécie do pet: o agendamento guarda só o nome, então vêm do pet
+            -- do próprio cliente com esse nome (o mais recente, se houver dois iguais).
+            pet.imagem AS pet_imagem,
+            pet.especie AS pet_especie
 
         FROM agendamentos a
 
@@ -765,6 +770,14 @@ exports.getMeusAgendamentos = (req, res) => {
 
         INNER JOIN lojas l
             ON a.loja_id = l.id
+
+        LEFT JOIN pets pet
+            ON pet.id = (
+                SELECT p2.id FROM pets p2
+                WHERE p2.usuario_id = a.cliente_id AND p2.nome = a.pet_nome
+                ORDER BY p2.id DESC
+                LIMIT 1
+            )
 
         WHERE a.cliente_id = ?
 

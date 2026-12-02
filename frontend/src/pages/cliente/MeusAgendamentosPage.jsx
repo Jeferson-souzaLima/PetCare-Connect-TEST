@@ -65,10 +65,15 @@ export default function MeusAgendamentosPage() {
           <ArrowLeft size={18} aria-hidden="true" />
           Voltar ao perfil
         </Link>
-        <h1 className="mt-1 text-2xl font-bold text-pc-texto">Meus agendamentos</h1>
-        <p className="mt-1 text-sm text-pc-texto-suave">Acompanhe os serviços agendados para os seus pets.</p>
+        <div className="mt-3 flex items-center gap-4">
+          <img src="/midia/site/agendamentos/calendario.webp" alt="" className="h-24 w-24 shrink-0 object-contain sm:h-28 sm:w-28" />
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold leading-tight text-pc-verde-700">Meus agendamentos</h1>
+            <p className="mt-1 text-sm text-pc-texto-suave">Acompanhe os serviços agendados para os seus pets.</p>
+          </div>
+        </div>
 
-        <div className="mt-5 space-y-3">
+        <div className="mt-6 space-y-4">
           <MensagemStatus mensagem={aviso} />
 
           {estado === "carregando" && <p className="py-10 text-center text-pc-texto-suave">Carregando agendamentos...</p>}
