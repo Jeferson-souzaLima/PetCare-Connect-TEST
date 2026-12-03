@@ -14,19 +14,22 @@ function classeDoRotulo(indice, totalDias) {
   return indice % 3 === 0 ? "hidden md:block" : "hidden";
 }
 
-/** Barras com a receita paga por dia (dados do painel: últimos 30 dias). */
+/**
+ * Barras com o que a loja recebeu por dia (já sem comissão e tarifa), dos últimos 30 dias.
+ * O título de cada barra mostra também o que os clientes pagaram.
+ */
 export function GraficoVendas({ vendasPorDia = [], carregando }) {
   const [dias, setDias] = useState(30);
   const serie = vendasPorDia.slice(-dias);
-  const { topo, marcas } = escalaDoGrafico(serie.map((dia) => dia.receita));
-  const semVendas = serie.every((dia) => !dia.receita);
+  const { topo, marcas } = escalaDoGrafico(serie.map((dia) => dia.liquido));
+  const semVendas = serie.every((dia) => !dia.liquido);
 
   return (
     <section aria-labelledby="titulo-grafico-vendas" className="rounded-pc-card bg-white p-4 shadow-pc-card sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="titulo-grafico-vendas" className="flex items-center gap-2 text-lg font-bold text-pc-texto sm:text-xl">
           <ChartColumn aria-hidden="true" className="h-7 w-7 text-pc-verde-700" />
-          Desempenho de Vendas
+          Quanto você recebeu
         </h2>
         <label className="sr-only" htmlFor="periodo-grafico-vendas">Período do gráfico</label>
         <select
@@ -55,8 +58,8 @@ export function GraficoVendas({ vendasPorDia = [], carregando }) {
                 {serie.map((dia) => (
                   <div
                     key={dia.data}
-                    title={`${rotuloDia(dia.data)}: ${formatarMoeda(dia.receita)}`}
-                    style={{ height: `${(dia.receita / topo) * 100}%` }}
+                    title={`${rotuloDia(dia.data)}: você recebeu ${formatarMoeda(dia.liquido)} (clientes pagaram ${formatarMoeda(dia.receita)})`}
+                    style={{ height: `${(dia.liquido / topo) * 100}%` }}
                     className="min-h-[2px] flex-1 rounded-t-[3px] bg-gradient-to-t from-[#A8E68A] to-[#5CC84A]"
                   />
                 ))}
@@ -78,10 +81,10 @@ export function GraficoVendas({ vendasPorDia = [], carregando }) {
             </p>
           )}
           <table className="sr-only">
-            <caption>Receita paga por dia</caption>
+            <caption>Quanto você recebeu por dia</caption>
             <tbody>
               {serie.map((dia) => (
-                <tr key={dia.data}><th scope="row">{rotuloDia(dia.data)}</th><td>{formatarMoeda(dia.receita)}</td></tr>
+                <tr key={dia.data}><th scope="row">{rotuloDia(dia.data)}</th><td>{formatarMoeda(dia.liquido)}</td></tr>
               ))}
             </tbody>
           </table>

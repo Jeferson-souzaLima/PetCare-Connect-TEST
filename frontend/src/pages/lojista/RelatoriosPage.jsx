@@ -3,6 +3,8 @@ import { FaArrowLeft } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import { formatarDataISO, formatarMoeda } from "../../utils/formatadores";
+import { ListaVendasRecebidas } from "@/components/lojista/relatorios/ListaVendasRecebidas";
+import { ResumoRecebimentos } from "@/components/lojista/relatorios/ResumoRecebimentos";
 
 export default function RelatoriosPage() {
   const navigate = useNavigate();
@@ -100,7 +102,7 @@ export default function RelatoriosPage() {
         </h1>
 
         <p className="mt-2 text-green-800">
-          Acompanhe as vendas, receitas e o desempenho da sua loja.
+          Acompanhe quanto você recebe e o desempenho da sua loja.
         </p>
       </header>
 
@@ -209,178 +211,8 @@ export default function RelatoriosPage() {
             </p>
           </section>
 
-          {/* RESUMO FINANCEIRO */}
-          <section>
-            <h2 className="mb-4 text-xl font-bold text-gray-800">
-              Resumo financeiro
-            </h2>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <CardResumo
-                titulo="Receita total"
-                valor={formatarMoeda(relatorio.resumo_financeiro.receita_total)}
-              />
-
-              <CardResumo
-                titulo="Receita de produtos"
-                valor={formatarMoeda(relatorio.resumo_financeiro.receita_produtos)}
-              />
-
-              <CardResumo
-                titulo="Receita de serviços"
-                valor={formatarMoeda(relatorio.resumo_financeiro.receita_servicos)}
-              />
-
-              <CardResumo
-                titulo="Pedidos pagos"
-                valor={relatorio.resumo_financeiro.pedidos_pagos}
-              />
-
-              <CardResumo
-                titulo="Agendamentos pagos"
-                valor={relatorio.resumo_financeiro.agendamentos_pagos}
-              />
-
-              <CardResumo
-                titulo="Ticket médio"
-                valor={formatarMoeda(relatorio.resumo_financeiro.ticket_medio_pedido)}
-              />
-
-              <CardResumo
-                titulo="Comissão PetCare"
-                valor={formatarMoeda(relatorio.resumo_financeiro.comissao_total)}
-              />
-
-              <CardResumo
-                titulo="Tarifa Mercado Pago"
-                valor={formatarMoeda(relatorio.resumo_financeiro.tarifa_total)}
-              />
-
-              <CardResumo
-                titulo="Valor líquido (seu)"
-                valor={formatarMoeda(relatorio.resumo_financeiro.valor_liquido)}
-              />
-            </div>
-          </section>
-
-          {/* DIVISÃO DE CADA VENDA */}
-          <section className="rounded-2xl bg-white p-6 shadow">
-            <h2 className="text-xl font-bold text-gray-800">
-              Vendas e valores recebidos
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              O pagamento cai na sua conta Mercado Pago já com a comissão da PetCare e a tarifa do Mercado Pago descontadas.
-            </p>
-
-            {!relatorio.vendas?.length ? (
-              <p className="mt-4 text-gray-500">
-                Nenhuma venda paga no período.
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b text-gray-600">
-                      <th className="px-3 py-3">Data</th>
-                      <th className="px-3 py-3">Venda</th>
-                      <th className="px-3 py-3">Total pago</th>
-                      <th className="px-3 py-3">Tarifa MP</th>
-                      <th className="px-3 py-3">Comissão</th>
-                      <th className="px-3 py-3">Você recebe</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {relatorio.vendas.map((venda) => {
-                      const estornada = venda.status === "estornado";
-                      return (
-                        <tr
-                          key={venda.pagamento_id}
-                          className={`border-b last:border-0 ${estornada ? "text-gray-400" : ""}`}
-                        >
-                          <td className="px-3 py-3">
-                            {new Date(venda.data).toLocaleDateString("pt-BR")}
-                          </td>
-                          <td className="px-3 py-3">
-                            {venda.tipo === "pedido" ? "Pedido" : "Agendamento"} #{venda.referencia_id}
-                            {estornada && (
-                              <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
-                                Estornada
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-3 py-3">{formatarMoeda(venda.valor)}</td>
-                          <td className="px-3 py-3">
-                            {venda.tarifa_gateway === null ? "—" : formatarMoeda(venda.tarifa_gateway)}
-                          </td>
-                          <td className="px-3 py-3">
-                            {venda.comissao === null ? "—" : formatarMoeda(venda.comissao)}
-                          </td>
-                          <td className="px-3 py-3 font-semibold">
-                            {estornada ? formatarMoeda(0) : formatarMoeda(venda.valor_liquido)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                <p className="mt-3 text-xs text-gray-500">
-                  "—" indica valor ainda não informado pelo Mercado Pago ou venda anterior ao novo modelo de recebimento.
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* VENDAS POR PERÍODO */}
-          <section className="rounded-2xl bg-white p-6 shadow">
-            <h2 className="text-xl font-bold text-gray-800">
-              Vendas por período
-            </h2>
-
-            {relatorio.vendas_por_periodo.length === 0 ? (
-              <p className="mt-4 text-gray-500">
-                Nenhuma venda encontrada no período.
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b text-gray-600">
-                      <th className="px-3 py-3">Data</th>
-                      <th className="px-3 py-3">Produtos</th>
-                      <th className="px-3 py-3">Serviços</th>
-                      <th className="px-3 py-3">Total</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {relatorio.vendas_por_periodo.map((venda) => (
-                      <tr
-                        key={venda.data}
-                        className="border-b last:border-0"
-                      >
-                        <td className="px-3 py-3">
-                          {new Date(venda.data).toLocaleDateString("pt-BR")}
-                        </td>
-
-                        <td className="px-3 py-3">
-                          {formatarMoeda(venda.receita_produtos)}
-                        </td>
-
-                        <td className="px-3 py-3">
-                          {formatarMoeda(venda.receita_servicos)}
-                        </td>
-
-                        <td className="px-3 py-3 font-semibold">
-                          {formatarMoeda(venda.receita_total)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <ResumoRecebimentos resumo={relatorio.resumo_financeiro} />
+          <ListaVendasRecebidas vendas={relatorio.vendas} />
 
           {/* PRODUTOS */}
           <section className="rounded-2xl bg-white p-6 shadow">
@@ -409,8 +241,9 @@ export default function RelatoriosPage() {
                       </p>
                     </div>
 
-                    <p className="font-semibold text-gray-800">
+                    <p className="text-right font-semibold text-gray-800">
                       {formatarMoeda(produto.receita)}
+                      <span className="block text-xs font-normal text-gray-500">em vendas</span>
                     </p>
                   </div>
                 ))}
@@ -490,20 +323,6 @@ export default function RelatoriosPage() {
           </section>
         </>
       )}
-    </div>
-  );
-}
-
-function CardResumo({ titulo, valor }) {
-  return (
-    <div className="rounded-2xl bg-white p-6 shadow">
-      <p className="text-sm font-medium text-gray-500">
-        {titulo}
-      </p>
-
-      <p className="mt-2 text-2xl font-bold text-green-700">
-        {valor}
-      </p>
     </div>
   );
 }

@@ -9,11 +9,16 @@ const executar = (sql, valores) => new Promise((resolve, reject) => {
 
 const LIMITE_VENDAS = 100;
 
+// O que a loja recebe de um pagamento: total pago − comissão PetCare − tarifa Mercado Pago.
+const LIQUIDO_SQL = 'pg.valor - COALESCE(pg.valor_comissao, 0) - COALESCE(pg.tarifa_gateway, 0)';
+// Frete do pedido ou busca e entrega do agendamento (vai no mesmo pagamento; sem comissão PetCare).
+const FRETE_SQL = 'COALESCE(pe.valor_entrega, ag.valor_busca_entrega, 0)';
+
 exports.obterRelatorioDaLoja = async (lojaId, inicio, fimExclusivo) => {
     const periodoPagamento = [lojaId, inicio, fimExclusivo];
     const periodoAgendamento = [lojaId, inicio, fimExclusivo];
 
-    const [resumo, vendasPorPeriodo, produtosMaisVendidos, totalAgendamentos, agendamentosPorStatus, servicosMaisAgendados, vendas] = await Promise.all([
+    const [resumo, devolucoes, produtosMaisVendidos, totalAgendamentos, agendamentosPorStatus, servicosMaisAgendados, vendas] = await Promise.all([
         executar(
             `SELECT
                 COALESCE(SUM(CASE WHEN pg.tipo_referencia = 'pedido' THEN pg.valor ELSE 0 END), 0) AS receita_produtos,
@@ -21,6 +26,10 @@ exports.obterRelatorioDaLoja = async (lojaId, inicio, fimExclusivo) => {
                 COALESCE(SUM(pg.valor), 0) AS receita_total,
                 COALESCE(SUM(pg.valor_comissao), 0) AS comissao_total,
                 COALESCE(SUM(pg.tarifa_gateway), 0) AS tarifa_total,
+                COALESCE(SUM(${FRETE_SQL}), 0) AS frete_total,
+                COALESCE(SUM(CASE WHEN pg.tipo_referencia = 'pedido' THEN ${LIQUIDO_SQL} ELSE 0 END), 0) AS liquido_produtos,
+                COALESCE(SUM(CASE WHEN pg.tipo_referencia = 'agendamento' THEN ${LIQUIDO_SQL} ELSE 0 END), 0) AS liquido_servicos,
+                COALESCE(SUM(pg.tarifa_gateway IS NULL), 0) AS vendas_sem_tarifa,
                 COUNT(DISTINCT CASE WHEN pg.tipo_referencia = 'pedido' THEN pe.id END) AS pedidos_pagos,
                 COUNT(DISTINCT CASE WHEN pg.tipo_referencia = 'agendamento' THEN ag.id END) AS agendamentos_pagos
             FROM pagamentos pg
@@ -34,25 +43,20 @@ exports.obterRelatorioDaLoja = async (lojaId, inicio, fimExclusivo) => {
               AND (pe.id IS NOT NULL OR ag.id IS NOT NULL)`,
             [lojaId, lojaId, inicio, fimExclusivo]
         ),
+        // Vendas devolvidas ao cliente (estorno) no período.
         executar(
             `SELECT
-                DATE(pg.updated_at) AS data,
-                COALESCE(SUM(CASE WHEN pg.tipo_referencia = 'pedido' THEN pg.valor ELSE 0 END), 0) AS receita_produtos,
-                COALESCE(SUM(CASE WHEN pg.tipo_referencia = 'agendamento' THEN pg.valor ELSE 0 END), 0) AS receita_servicos,
-                COALESCE(SUM(pg.valor), 0) AS receita_total,
-                COUNT(DISTINCT CASE WHEN pg.tipo_referencia = 'pedido' THEN pe.id END) AS pedidos_pagos,
-                COUNT(DISTINCT CASE WHEN pg.tipo_referencia = 'agendamento' THEN ag.id END) AS agendamentos_pagos
+                COUNT(*) AS devolucoes,
+                COALESCE(SUM(pg.valor), 0) AS devolvido_total
             FROM pagamentos pg
             LEFT JOIN pedidos pe
                 ON pg.tipo_referencia = 'pedido' AND pg.referencia_id = pe.id AND pe.loja_id = ?
             LEFT JOIN agendamentos ag
                 ON pg.tipo_referencia = 'agendamento' AND pg.referencia_id = ag.id AND ag.loja_id = ?
-            WHERE pg.status = 'aprovado'
+            WHERE pg.status = 'estornado'
               AND pg.updated_at >= ?
               AND pg.updated_at < ?
-              AND (pe.id IS NOT NULL OR ag.id IS NOT NULL)
-            GROUP BY DATE(pg.updated_at)
-            ORDER BY data ASC`,
+              AND (pe.id IS NOT NULL OR ag.id IS NOT NULL)`,
             [lojaId, lojaId, inicio, fimExclusivo]
         ),
         executar(
@@ -121,6 +125,7 @@ exports.obterRelatorioDaLoja = async (lojaId, inicio, fimExclusivo) => {
                 pg.valor,
                 pg.valor_comissao,
                 pg.tarifa_gateway,
+                ${FRETE_SQL} AS frete,
                 pg.updated_at AS data
             FROM pagamentos pg
             LEFT JOIN pedidos pe
@@ -139,7 +144,7 @@ exports.obterRelatorioDaLoja = async (lojaId, inicio, fimExclusivo) => {
 
     return {
         resumo: resumo[0],
-        vendasPorPeriodo,
+        devolucoes: devolucoes[0],
         produtosMaisVendidos,
         vendas,
         agendamentos: {
@@ -178,6 +183,7 @@ exports.obterPainelDaLoja = async (lojaId, { inicioAnterior, inicio, fim, agora,
             `SELECT
                 DATE_FORMAT(pg.updated_at, '%Y-%m-%d') AS data,
                 COALESCE(SUM(pg.valor), 0) AS receita,
+                COALESCE(SUM(${LIQUIDO_SQL}), 0) AS liquido,
                 COUNT(DISTINCT pe.id) AS pedidos
             ${VENDAS_APROVADAS_DA_LOJA}
               AND pg.updated_at >= ?
