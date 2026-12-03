@@ -33,9 +33,9 @@ test('painel recusa visitante e cliente', async (t) => {
 test('painel compara os últimos 30 dias com os 30 anteriores, só da loja do token', async (t) => {
     const consultas = simularBanco(t, db, regras({
         vendas: [
-            { data: ONTEM_DO_PERIODO_ANTERIOR, receita: '100.00', pedidos: 2 },
-            { data: INICIO, receita: '80.00', pedidos: 1 },
-            { data: HOJE, receita: '70.50', pedidos: 2 }
+            { data: ONTEM_DO_PERIODO_ANTERIOR, receita: '100.00', liquido: '90.00', pedidos: 2 },
+            { data: INICIO, receita: '80.00', liquido: '72.00', pedidos: 1 },
+            { data: HOJE, receita: '70.50', liquido: '63.45', pedidos: 2 }
         ],
         proximos: [{ id: 9, data_inicio: `${HOJE}T15:00:00`, servico: 'Banho', pet_nome: 'Thor', cliente: 'Ana' }]
     }));
@@ -45,6 +45,7 @@ test('painel compara os últimos 30 dias com os 30 anteriores, só da loja do to
         assert.equal(r.status, 200);
         assert.deepEqual(r.body.periodo, { data_inicial: INICIO, data_final: HOJE });
         assert.deepEqual(r.body.indicadores, {
+            recebido: { atual: 135.45, anterior: 90, variacao: 50.5 },
             vendas: { atual: 150.5, anterior: 100, variacao: 50.5 },
             pedidos: { atual: 3, anterior: 2, variacao: 50 },
             agendamentos: { atual: 6, anterior: 4, variacao: 50 },
@@ -52,8 +53,8 @@ test('painel compara os últimos 30 dias com os 30 anteriores, só da loja do to
         });
 
         assert.equal(r.body.vendas_por_dia.length, 30);
-        assert.deepEqual(r.body.vendas_por_dia[0], { data: INICIO, receita: 80 });
-        assert.deepEqual(r.body.vendas_por_dia[29], { data: HOJE, receita: 70.5 });
+        assert.deepEqual(r.body.vendas_por_dia[0], { data: INICIO, receita: 80, liquido: 72 });
+        assert.deepEqual(r.body.vendas_por_dia[29], { data: HOJE, receita: 70.5, liquido: 63.45 });
         assert.equal(r.body.vendas_por_dia[1].receita, 0);
 
         assert.equal(r.body.proximos_agendamentos[0].pet_nome, 'Thor');
@@ -75,6 +76,7 @@ test('sem vendas, o painel mostra zeros e sem variação', async (t) => {
         const r = await pedir(base, 'GET', '/relatorios/painel', USUARIOS.lojista);
         assert.equal(r.status, 200);
         assert.deepEqual(r.body.indicadores.vendas, { atual: 0, anterior: 0, variacao: null });
+        assert.deepEqual(r.body.indicadores.recebido, { atual: 0, anterior: 0, variacao: null });
         assert.ok(r.body.vendas_por_dia.every((dia) => dia.receita === 0));
     });
 });

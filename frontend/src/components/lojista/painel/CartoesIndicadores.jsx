@@ -3,10 +3,18 @@ import { ArrowDown, ArrowUp, CalendarDays, ChevronRight, Package, ShoppingCart, 
 import { formatarMoeda } from "@/utils/formatadores";
 import { descreverVariacao } from "@/utils/painelLojista";
 
-// destino: página aberta ao tocar no cartão. Vendas não abre nada (o gráfico logo abaixo detalha);
+// destino: página aberta ao tocar no cartão. "Você recebeu" não abre nada (o gráfico logo abaixo detalha);
 // Novos Clientes também não, até existir a página de clientes.
+// recebido: o que cai na conta da loja (sem comissão e tarifa); embaixo, quanto os clientes pagaram.
 const CARTOES = [
-  { id: "vendas", titulo: "Vendas", detalhe: "(30 dias)", icone: ShoppingCart, formatar: formatarMoeda },
+  {
+    id: "recebido",
+    titulo: "Você recebeu",
+    detalhe: "(30 dias)",
+    icone: ShoppingCart,
+    formatar: formatarMoeda,
+    complemento: (indicadores) => `de ${formatarMoeda(indicadores?.vendas?.atual)} pagos`,
+  },
   { id: "agendamentos", titulo: "Agendamentos", icone: CalendarDays, destino: "/lojista/agenda" },
   { id: "pedidos", titulo: "Pedidos", icone: Package, destino: "/lojista/pedidos" },
   { id: "novos_clientes", titulo: "Novos Clientes", icone: Users },
@@ -34,7 +42,7 @@ function Variacao({ variacao }) {
 export function CartoesIndicadores({ indicadores, carregando }) {
   return (
     <section aria-label="Indicadores dos últimos 30 dias" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      {CARTOES.map(({ id, titulo, detalhe, icone: Icone, formatar = String, destino }) => {
+      {CARTOES.map(({ id, titulo, detalhe, icone: Icone, formatar = String, destino, complemento }) => {
         const indicador = indicadores?.[id];
         const conteudo = (
           <>
@@ -51,6 +59,9 @@ export function CartoesIndicadores({ indicadores, carregando }) {
                 </p>
                 {!carregando && indicador && <Variacao variacao={indicador.variacao} />}
               </div>
+              {complemento && !carregando && indicador && (
+                <p className="mt-0.5 text-xs text-pc-texto-suave">{complemento(indicadores)}</p>
+              )}
             </div>
             {destino && <ChevronRight aria-hidden="true" className="hidden h-5 w-5 shrink-0 text-pc-texto-suave sm:block" />}
           </>

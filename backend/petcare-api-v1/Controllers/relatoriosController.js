@@ -58,27 +58,37 @@ exports.obterRelatorio = async (req, res) => {
             `${fimExclusivo} 00:00:00`
         );
 
-        const pedidosPagos = Number(relatorio.resumo.pedidos_pagos);
-        const receitaProdutos = Number(relatorio.resumo.receita_produtos);
-        const { receita_total: receitaTotal, comissao_total: comissaoTotal, tarifa_total: tarifaTotal } = relatorio.resumo;
+        const { resumo, devolucoes } = relatorio;
+        const pedidosPagos = Number(resumo.pedidos_pagos);
+        const centavos = (valor) => Math.round(Number(valor || 0) * 100);
+        const reais = (emCentavos) => emCentavos / 100;
+        const liquidoProdutos = reais(centavos(resumo.liquido_produtos));
 
         return res.json({
             periodo: {
                 data_inicial: periodo.dataInicial,
                 data_final: periodo.dataFinal
             },
+            // Pago pelos clientes = itens + frete/busca (um pagamento só). A comissão PetCare é só
+            // sobre os itens; a tarifa do Mercado Pago é sobre o total pago, frete incluído.
             resumo_financeiro: {
-                receita_total: Number(relatorio.resumo.receita_total),
-                receita_produtos: receitaProdutos,
-                receita_servicos: Number(relatorio.resumo.receita_servicos),
+                pago_pelos_clientes: Number(resumo.receita_total),
+                valor_itens: reais(centavos(resumo.receita_total) - centavos(resumo.frete_total)),
+                frete_total: Number(resumo.frete_total),
+                comissao_total: Number(resumo.comissao_total),
+                tarifa_total: Number(resumo.tarifa_total),
+                valor_liquido: calcularLiquido(resumo.receita_total, resumo.comissao_total, resumo.tarifa_total),
+                liquido_produtos: liquidoProdutos,
+                liquido_servicos: reais(centavos(resumo.liquido_servicos)),
                 pedidos_pagos: pedidosPagos,
-                agendamentos_pagos: Number(relatorio.resumo.agendamentos_pagos),
-                ticket_medio_pedido: pedidosPagos ? Number((receitaProdutos / pedidosPagos).toFixed(2)) : 0,
-                comissao_total: Number(comissaoTotal),
-                tarifa_total: Number(tarifaTotal),
-                valor_liquido: calcularLiquido(receitaTotal, comissaoTotal, tarifaTotal)
+                agendamentos_pagos: Number(resumo.agendamentos_pagos),
+                recebido_medio_pedido: pedidosPagos ? reais(Math.round(centavos(liquidoProdutos) / pedidosPagos)) : 0,
+                // Vendas ainda sem a tarifa informada pelo Mercado Pago: o líquido delas pode diminuir.
+                vendas_sem_tarifa: Number(resumo.vendas_sem_tarifa),
+                devolucoes: Number(devolucoes.devolucoes),
+                devolvido_total: Number(devolucoes.devolvido_total)
             },
-            // Divisão de cada venda: total pago, tarifa do Mercado Pago, comissão e líquido da loja.
+            // Divisão de cada venda: total pago (com frete), tarifa do Mercado Pago, comissão e líquido da loja.
             vendas: relatorio.vendas.map((venda) => ({
                 pagamento_id: venda.pagamento_id,
                 tipo: venda.tipo_referencia,
@@ -88,9 +98,9 @@ exports.obterRelatorio = async (req, res) => {
                 valor: Number(venda.valor),
                 comissao: venda.valor_comissao === null ? null : Number(venda.valor_comissao),
                 tarifa_gateway: venda.tarifa_gateway === null ? null : Number(venda.tarifa_gateway),
+                frete: Number(venda.frete || 0),
                 valor_liquido: calcularLiquido(venda.valor, venda.valor_comissao, venda.tarifa_gateway)
             })),
-            vendas_por_periodo: relatorio.vendasPorPeriodo,
             produtos_mais_vendidos: relatorio.produtosMaisVendidos,
             agendamentos_servicos: relatorio.agendamentos
         });
@@ -143,6 +153,8 @@ exports.obterPainel = async (req, res) => {
         return res.json({
             periodo: { data_inicial: dataInicial, data_final: hoje },
             indicadores: {
+                // recebido: o que a loja recebe (líquido); vendas: o que os clientes pagaram.
+                recebido: indicador(centavos(soma(doPeriodoAtual, 'liquido')), centavos(soma(doPeriodoAnterior, 'liquido'))),
                 vendas: indicador(centavos(soma(doPeriodoAtual, 'receita')), centavos(soma(doPeriodoAnterior, 'receita'))),
                 pedidos: indicador(soma(doPeriodoAtual, 'pedidos'), soma(doPeriodoAnterior, 'pedidos')),
                 agendamentos: indicador(Number(painel.agendamentos.atual), Number(painel.agendamentos.anterior)),
@@ -150,7 +162,7 @@ exports.obterPainel = async (req, res) => {
             },
             vendas_por_dia: Array.from({ length: DIAS_DO_PAINEL }, (_, indice) => {
                 const data = adicionarDias(dataInicial, indice);
-                return { data, receita: Number(porDia.get(data)?.receita || 0) };
+                return { data, receita: Number(porDia.get(data)?.receita || 0), liquido: Number(porDia.get(data)?.liquido || 0) };
             }),
             proximos_agendamentos: painel.proximosAgendamentos,
             pendencias: {

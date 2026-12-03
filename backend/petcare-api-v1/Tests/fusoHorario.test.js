@@ -91,7 +91,7 @@ test('relatório sem período usa o mês atual até hoje, no horário de Brasíl
         [/GROUP BY status/, []],
         [/GROUP BY s\.id/, []],
         [/GROUP BY ip\.item_id/, []],
-        [/GROUP BY DATE/, []],
+        [/AS devolvido_total/, [{ devolucoes: 0, devolvido_total: 0 }]],
         [/ORDER BY pg\.updated_at DESC/, []],
         [/AS receita_total/, [{ receita_total: 0, receita_produtos: 0, receita_servicos: 0, comissao_total: 0, tarifa_total: 0, pedidos_pagos: 0, agendamentos_pagos: 0 }]]
     ]);
