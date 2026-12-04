@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { LogOut, Menu, X } from "lucide-react";
+import { classesBarraFlutuante, useRodapeNaTela } from "@/hooks/useRodapeNaTela";
 import { ItemMenuLojista } from "./ItemMenuLojista";
 import { INICIO_LOJISTA, ITENS_BARRA_INFERIOR, ITENS_CONTA, ITENS_PRINCIPAIS } from "./itensMenuLojista";
 
@@ -44,14 +45,19 @@ function PainelMais({ pendencias, aoFechar, aoSair }) {
   );
 }
 
-/** Barra inferior da área do lojista (celular e tablet). */
+/** Barra inferior da área do lojista (celular e tablet). Some ao rolar até o rodapé. */
 export function BarraInferiorLojista({ pendencias, aoSair }) {
   const [maisAberto, setMaisAberto] = useState(false);
   const fecharMais = useCallback(() => setMaisAberto(false), []);
+  const oculta = useRodapeNaTela();
 
   return (
     <>
-      <nav aria-label="Menu do lojista" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
+      <nav
+        aria-label="Menu do lojista"
+        inert={oculta ? "" : undefined}
+        className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 lg:hidden ${classesBarraFlutuante(oculta)}`}
+      >
         <ul className="flex items-stretch justify-between rounded-[28px] bg-white p-1.5 shadow-[0_8px_30px_rgba(2,63,30,0.18)]">
           {ITENS_DA_BARRA.map((item) => {
             const Icone = item.icone;
