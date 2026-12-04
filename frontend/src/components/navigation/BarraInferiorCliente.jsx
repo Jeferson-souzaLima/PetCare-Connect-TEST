@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, Home, Package, Search, User } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToqueProlongado } from "@/hooks/useToqueProlongado";
+import { classesBarraFlutuante, useRodapeNaTela } from "@/hooks/useRodapeNaTela";
 import { itemAtivo } from "@/utils/navegacaoInferior";
 import { AvisoCarrinho } from "./AvisoCarrinho";
 import { PainelExplorar } from "./PainelExplorar";
@@ -37,6 +38,7 @@ function classeItem({ ativo, aberto }) {
 /**
  * Barra inferior flutuante do cliente e do visitante (abaixo de 768 px), igual em todas as páginas.
  * O destaque verde acompanha a página atual. O lojista não vê esta barra.
+ * Some ao rolar até o rodapé (com uma janela aberta, fica).
  */
 export function BarraInferiorCliente() {
   const { usuario } = useAuth();
@@ -44,6 +46,7 @@ export function BarraInferiorCliente() {
   const navigate = useNavigate();
   const [janela, setJanela] = useState(null);
   const navRef = useRef(null);
+  const rodapeNaTela = useRodapeNaTela();
   const { pressionando, propsDe } = useToqueProlongado((id) => {
     const item = ITENS.find((i) => i.id === id);
     if (item?.toqueAbreJanela) {
@@ -75,6 +78,7 @@ export function BarraInferiorCliente() {
   const aberto = ITENS.find((item) => item.id === janela);
   const Conteudo = aberto?.janela;
   const fechar = () => setJanela(null);
+  const oculta = rodapeNaTela && !Conteudo;
 
   // Agenda, Pedidos e Conta: o toque abre/fecha a própria janela (troca, se outra estiver aberta).
   // Nos demais, com uma janela aberta, tocar no ícone dela só fecha; tocar em outro fecha e segue.
@@ -99,11 +103,12 @@ export function BarraInferiorCliente() {
       <nav
         ref={navRef}
         aria-label="Navegação principal"
+        inert={oculta ? "" : undefined}
         // Qualquer link dentro da janela a fecha (ex.: "Ver todos" estando já na própria página).
         onClickCapture={(evento) => {
           if (evento.target.closest?.(`#${JANELA_ID} a`)) fechar();
         }}
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-pc-pill border border-black/5 bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(2,63,30,0.18)] backdrop-blur max-[359px]:inset-x-2 md:hidden"
+        className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-pc-pill border border-black/5 bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(2,63,30,0.18)] backdrop-blur max-[359px]:inset-x-2 md:hidden ${classesBarraFlutuante(oculta)}`}
       >
         {Conteudo && (
           <JanelaRapida key={aberto.id} id={JANELA_ID} rotulo={aberto.titulo}>

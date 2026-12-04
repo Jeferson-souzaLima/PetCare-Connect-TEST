@@ -73,12 +73,12 @@ export function LinhaLegalRodape({ extras = [] }) {
 
 /**
  * Rodapé do site: apresentação, links por assunto, contato e termos.
- * No celular as páginas reservam 7rem embaixo para a barra flutuante; o rodapé ocupa esse
- * espaço (margem negativa + padding) para o verde ir até o fim, com a barra por cima.
+ * No celular as páginas reservam 7rem embaixo para a barra flutuante; como a barra some ao
+ * chegar no rodapé, a margem negativa devolve esse espaço e o verde vai até o fim da página.
  */
 export function Footer() {
   return (
-    <footer className="mt-10 bg-pc-verde-900 text-white max-md:-mb-[calc(7rem+env(safe-area-inset-bottom))] max-md:pb-[calc(7rem+env(safe-area-inset-bottom))]">
+    <footer className="mt-10 bg-pc-verde-900 text-white max-md:-mb-[calc(7rem+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid max-w-pc-pagina grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 md:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.3fr] lg:py-12">
         <div className="col-span-2 lg:col-span-1">
           <Link to="/" aria-label="PetCare Connect, página inicial" className="inline-block rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-lima/60">

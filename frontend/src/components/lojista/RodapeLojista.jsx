@@ -9,10 +9,13 @@ const GRUPOS = [
   { titulo: "Conta e ajuda", links: ITENS_CONTA },
 ];
 
-/** Rodapé da área do lojista: no fim do conteúdo, ao lado do menu lateral, no verde do cabeçalho. */
+/**
+ * Rodapé da área do lojista: no fim do conteúdo, ao lado do menu lateral, no verde do cabeçalho.
+ * A barra inferior some ao chegar aqui: a margem negativa devolve o espaço reservado para ela.
+ */
 export function RodapeLojista() {
   return (
-    <footer className="mt-10 overflow-hidden rounded-pc-card bg-pc-verde-900 text-white">
+    <footer className="mt-10 overflow-hidden rounded-pc-card bg-pc-verde-900 text-white max-lg:-mb-[6rem]">
       <div className="grid grid-cols-2 gap-x-6 gap-y-8 px-5 py-8 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1.3fr]">
         <div className="col-span-2 md:col-span-1">
           <Link
