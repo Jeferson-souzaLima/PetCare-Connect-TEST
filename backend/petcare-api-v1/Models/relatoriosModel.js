@@ -248,8 +248,10 @@ exports.obterPainelDaLoja = async (lojaId, { inicioAnterior, inicioDasVendas, in
             `SELECT
                 (SELECT COUNT(*) FROM pedidos WHERE loja_id = ? AND status = 'pago') AS pedidos_a_preparar,
                 (SELECT COUNT(*) FROM agendamentos
-                 WHERE loja_id = ? AND status = 'confirmado' AND DATE(data_inicio) = ?) AS agendamentos_hoje`,
-            [lojaId, lojaId, hoje]
+                 WHERE loja_id = ? AND status = 'confirmado' AND DATE(data_inicio) = ?) AS agendamentos_hoje,
+                (SELECT COUNT(*) FROM produtos
+                 WHERE loja_id = ? AND ativo = 1 AND COALESCE(estoque, 0) <= 0) AS produtos_sem_estoque`,
+            [lojaId, lojaId, hoje, lojaId]
         )
     ]);
 

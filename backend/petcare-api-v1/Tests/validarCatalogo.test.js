@@ -9,7 +9,9 @@ const { validarProduto, validarServico } = require('../utils/validarCatalogo');
 
 test('produto: preço maior que zero e estoque inteiro, zero ou mais', () => {
     assert.equal(validarProduto({ nome: 'Ração', preco: '12.90', estoque: 0 }), null);
-    assert.equal(validarProduto({ nome: 'Ração', preco: 5 }), null, 'estoque opcional');
+    for (const estoque of [undefined, null, '']) {
+        assert.match(validarProduto({ nome: 'Ração', preco: 5, estoque }), /estoque/, `estoque obrigatório (${estoque})`);
+    }
     for (const preco of [0, '0', '0.00', -1, '', null, 'abc', '1.999']) {
         assert.match(validarProduto({ nome: 'Ração', preco, estoque: 1 }), /preço/, String(preco));
     }
@@ -17,8 +19,8 @@ test('produto: preço maior que zero e estoque inteiro, zero ou mais', () => {
     assert.match(validarProduto({ nome: 'Ração', preco: 5, estoque: 1.5 }), /estoque/);
     assert.match(validarProduto({ nome: '  ', preco: 5 }), /nome/);
     // Item antigo com preço zero ainda pode ser desativado (sai da vitrine).
-    assert.equal(validarProduto({ nome: 'Ração', preco: '0.00', ativo: 0 }), null);
-    assert.match(validarProduto({ nome: 'Ração', preco: -1, ativo: 0 }), /preço/);
+    assert.equal(validarProduto({ nome: 'Ração', preco: '0.00', estoque: 0, ativo: 0 }), null);
+    assert.match(validarProduto({ nome: 'Ração', preco: -1, estoque: 0, ativo: 0 }), /preço/);
 });
 
 test('serviço: preço maior que zero e duração em minutos', () => {
@@ -44,4 +46,26 @@ test('criar e editar produto ou serviço com preço zero: 400 sem gravar', async
     ];
     assert.deepEqual(respostas.map((r) => r.status), [400, 400, 400, 400]);
     assert.ok(!consultas.some((c) => /^(INSERT|UPDATE)/.test(c.sql)));
+});
+
+test('editar produto sem enviar estoque mantém o estoque atual (não desfaz as vendas)', async (t) => {
+    const consultas = simularBanco(t, db, [
+        [/^\s*UPDATE produtos/, { affectedRows: 1 }],
+        [/FROM produtos/, [{ produto_id: 1, loja_id: 2, ativo: 1 }]]
+    ]);
+    const semEstoque = { nome: 'Ração', descricao: '', preco: '12.90', ativo: 0 };
+
+    await comServidor('/produtos', produtosRoutes, async (b) => {
+        assert.equal((await pedir(b, 'PUT', '/produtos/1', USUARIOS.lojista, semEstoque)).status, 200);
+        assert.equal((await pedir(b, 'PUT', '/produtos/1', USUARIOS.lojista, { ...semEstoque, estoque: 7 })).status, 200);
+        assert.equal((await pedir(b, 'PUT', '/produtos/1', USUARIOS.lojista, { ...semEstoque, estoque: '' })).status, 400);
+        assert.equal((await pedir(b, 'POST', '/produtos', USUARIOS.lojista, semEstoque)).status, 400, 'no cadastro o estoque é obrigatório');
+    });
+
+    const updates = consultas.filter((c) => /^UPDATE produtos/.test(c.sql));
+    assert.equal(updates.length, 2);
+    assert.doesNotMatch(updates[0].sql, /estoque/);
+    assert.deepEqual(updates[0].values, ['Ração', '', '12.90', 0, '1']);
+    assert.match(updates[1].sql, /estoque = \?/);
+    assert.deepEqual(updates[1].values, ['Ração', '', '12.90', 7, 0, '1']);
 });

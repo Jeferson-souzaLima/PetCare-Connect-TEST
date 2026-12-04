@@ -1,10 +1,11 @@
 import { getMediaUrl, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "@/services/api";
-import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
+import { contarPorSelo, dadosDaEdicao, FILTROS_PRODUTO, filtrarPorNome, filtrarPorSelo, seloDoItem, semEstoque } from "@/utils/catalogoLojista";
 import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
-import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
+import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
 import { FaTrash, FaImage } from "react-icons/fa";
 import { prepararImagens } from "@/utils/prepararImagem";
@@ -14,10 +15,17 @@ function mensagemDoErro(erro) {
   return erro?.response?.data?.mensagem || erro?.response?.data?.message || erro?.message || "Erro ao salvar produto.";
 }
 
+// Produto controla estoque: zerado ganha o selo "Sem estoque" (e sai da vitrine).
+const ESTOQUE = { controlaEstoque: true };
+
 export default function ProdutosLojistaPage() {
   const { usuario, token } = useAuth();
   const [produtos, setProdutos] = useState([]);
   const [busca, setBusca] = useState("");
+  // O filtro fica na URL (?filtro=sem_estoque) para o painel e o menu abrirem a lista já filtrada.
+  const [parametros, setParametros] = useSearchParams();
+  const filtro = parametros.get("filtro") || "todos";
+  const filtrar = (id) => setParametros(id === "todos" ? {} : { filtro: id }, { replace: true });
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -111,7 +119,7 @@ export default function ProdutosLojistaPage() {
 
       let produtoId = produtoEditando?.id;
       if (produtoEditando) {
-        await api.put(`/produtos/${produtoId}`, form);
+        await api.put(`/produtos/${produtoId}`, dadosDaEdicao(form, produtoEditando));
       } else {
         const res = await api.post("/produtos", form);
         produtoId = res.data.id;
@@ -211,8 +219,9 @@ export default function ProdutosLojistaPage() {
   // ===============================
   const toggleAtivo = async (produto) => {
     try {
+      // Sem o estoque: a lista pode estar desatualizada e o servidor mantém o atual.
       await api.put(`/produtos/${produto.id}`, {
-        ...produto,
+        ...semEstoque(produto),
         ativo: produto.ativo ? 0 : 1,
       });
 
@@ -226,7 +235,8 @@ export default function ProdutosLojistaPage() {
     return <p className="text-center mt-10">Usuário não logado.</p>;
   }
 
-  const produtosVisiveis = filtrarPorNome(produtos, busca);
+  const produtosVisiveis = filtrarPorSelo(filtrarPorNome(produtos, busca), filtro, ESTOQUE);
+  const filtrandoSemEstoque = filtro === "sem_estoque";
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
@@ -234,7 +244,24 @@ export default function ProdutosLojistaPage() {
       <CabecalhoCatalogo titulo="Meus Produtos" subtitulo="Gerencie os produtos da sua loja." imagem="/midia/site/lojista/produtos.webp" />
       <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." />
 
-      <ListaCatalogo rotulo="Produtos" carregando={loading} total={produtos.length} itens={produtosVisiveis} busca={busca} vazio="Nenhum produto cadastrado.">
+      {produtos.length > 0 && (
+        <FiltrosCatalogo filtros={FILTROS_PRODUTO} contagem={contarPorSelo(produtos, ESTOQUE)} ativo={filtro} aoFiltrar={filtrar} />
+      )}
+      {filtrandoSemEstoque && produtosVisiveis.length > 0 && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          Produtos sem estoque não aparecem para os clientes. Edite o produto e informe a nova quantidade para voltar à vitrine.
+        </p>
+      )}
+
+      <ListaCatalogo
+        rotulo="Produtos"
+        carregando={loading}
+        total={produtos.length}
+        itens={produtosVisiveis}
+        busca={busca}
+        vazio="Nenhum produto cadastrado."
+        semResultado={filtrandoSemEstoque ? "Tudo certo: nenhum produto ativo sem estoque." : "Nenhum produto neste filtro."}
+      >
         {produtosVisiveis.map((produto) => (
           <CartaoItemCatalogo
             key={produto.id}
@@ -248,7 +275,7 @@ export default function ProdutosLojistaPage() {
               />
             }
             detalhe={`${Number(produto.estoque) || 0} em estoque`}
-            selo={seloDoItem(produto, { controlaEstoque: true })}
+            selo={seloDoItem(produto, ESTOQUE)}
             aoEditar={editarProduto}
             aoAlternarAtivo={toggleAtivo}
             aoExcluir={deletarProduto}
@@ -302,9 +329,10 @@ export default function ProdutosLojistaPage() {
                     min="0"
                     step="1"
                     placeholder="0"
-                    value={form.estoque}
+                    value={form.estoque ?? ""}
                     onChange={(e) => setForm({ ...form, estoque: e.target.value })}
                     className={CAMPO}
+                    required
                   />
                 </label>
               </div>

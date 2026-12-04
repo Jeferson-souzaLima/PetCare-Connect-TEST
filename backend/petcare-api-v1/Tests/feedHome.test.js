@@ -46,7 +46,7 @@ test('GET /feed não expõe coordenadas das lojas e cada rodada limita 1 item po
         assert.equal('latitude' in item || 'longitude' in item, false);
     }
     assert.match(consultas[0].sql, /PARTITION BY o\.loja_id/);
-    assert.match(consultas[0].sql, /WHERE p\.ativo = 1/);
+    assert.match(consultas[0].sql, /WHERE \(p\.ativo = 1 AND p\.estoque > 0\)/, 'produto sem estoque fica fora do feed');
     assert.match(consultas[0].sql, /WHERE s\.ativo = 1/);
     assert.match(consultas[0].sql, /WHERE l\.ativo = 1/);
 });

@@ -17,7 +17,7 @@ const regras = ({ vendas = [], proximos = [] } = {}) => [
     [/FROM agendamentos a\s+WHERE a\.loja_id = \?\s+AND a\.status IN/, [{ atual: '6', anterior: '4' }]],
     [/MIN\(data\) AS primeira/, [{ atual: '3', anterior: '0' }]],
     [/AND a\.status = 'confirmado'\s+AND a\.data_inicio >= \?/, proximos],
-    [/AS pedidos_a_preparar/, [{ pedidos_a_preparar: 2, agendamentos_hoje: 1 }]]
+    [/AS pedidos_a_preparar/, [{ pedidos_a_preparar: 2, agendamentos_hoje: 1, produtos_sem_estoque: '3' }]]
 ];
 
 test('painel recusa visitante e cliente', async (t) => {
@@ -59,7 +59,7 @@ test('painel compara os últimos 30 dias com os 30 anteriores, só da loja do to
         assert.equal(r.body.vendas_por_dia[1].receita, 0);
 
         assert.equal(r.body.proximos_agendamentos[0].pet_nome, 'Thor');
-        assert.deepEqual(r.body.pendencias, { pedidos_a_preparar: 2, agendamentos_hoje: 1 });
+        assert.deepEqual(r.body.pendencias, { pedidos_a_preparar: 2, agendamentos_hoje: 1, produtos_sem_estoque: 3 });
     });
 
     // Toda consulta é filtrada pela loja do token (loja 2), nunca por parâmetro do cliente.

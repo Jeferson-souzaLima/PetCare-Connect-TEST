@@ -47,6 +47,40 @@ export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder
   );
 }
 
+/**
+ * Filtros da lista (Todos, Ativos, Sem estoque, Inativos) com a contagem de cada um.
+ * "Sem estoque" fica em destaque quando há itens nele.
+ */
+export function FiltrosCatalogo({ filtros, contagem, ativo, aoFiltrar }) {
+  return (
+    <div role="group" aria-label="Filtrar lista" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+      {filtros.map(({ id, rotulo }) => {
+        const selecionado = id === ativo;
+        const alerta = id === "sem_estoque" && contagem[id] > 0;
+        const cor = selecionado
+          ? "bg-pc-verde-900 text-white"
+          : alerta
+            ? "bg-amber-100 text-amber-900 hover:bg-amber-200"
+            : "bg-white text-pc-texto shadow-pc-card hover:bg-pc-verde-100";
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={selecionado}
+            onClick={() => aoFiltrar(id)}
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pc-pill px-4 text-sm font-semibold ${cor} ${FOCO}`}
+          >
+            {rotulo}
+            <span className={`rounded-pc-pill px-1.5 text-xs ${selecionado ? "bg-white/20" : alerta ? "bg-amber-500 text-white" : "bg-gray-100"}`}>
+              {contagem[id] ?? 0}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Dica no fim da lista, que leva à Ajuda do lojista. */
 export function DicaCatalogo({ texto }) {
   return (
@@ -61,8 +95,8 @@ export function DicaCatalogo({ texto }) {
   );
 }
 
-/** Lista com os estados vazio, sem resultado da busca e carregando. */
-export function ListaCatalogo({ rotulo, carregando, total, itens, busca, vazio, children }) {
+/** Lista com os estados vazio, sem resultado (da busca ou do filtro) e carregando. */
+export function ListaCatalogo({ rotulo, carregando, total, itens, busca, vazio, semResultado = "Nenhum item neste filtro.", children }) {
   const AVISO = "rounded-[22px] bg-white p-6 text-center text-pc-texto-suave shadow-pc-card";
   return (
     <section aria-label={rotulo} className="grid gap-3">
@@ -71,7 +105,7 @@ export function ListaCatalogo({ rotulo, carregando, total, itens, busca, vazio, 
       ) : total === 0 ? (
         <p className={AVISO}>{vazio}</p>
       ) : itens.length === 0 ? (
-        <p className={AVISO}>Nada encontrado para &quot;{busca.trim()}&quot;.</p>
+        <p className={AVISO}>{busca.trim() ? <>Nada encontrado para &quot;{busca.trim()}&quot;.</> : semResultado}</p>
       ) : (
         children
       )}

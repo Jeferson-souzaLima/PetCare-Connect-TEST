@@ -174,7 +174,9 @@ exports.obterPainel = async (req, res) => {
             proximos_agendamentos: painel.proximosAgendamentos,
             pendencias: {
                 pedidos_a_preparar: Number(painel.pendencias.pedidos_a_preparar),
-                agendamentos_hoje: Number(painel.pendencias.agendamentos_hoje)
+                agendamentos_hoje: Number(painel.pendencias.agendamentos_hoje),
+                // Ativos sem estoque: fora da vitrine até a loja repor.
+                produtos_sem_estoque: Number(painel.pendencias.produtos_sem_estoque)
             }
         });
     } catch (erro) {

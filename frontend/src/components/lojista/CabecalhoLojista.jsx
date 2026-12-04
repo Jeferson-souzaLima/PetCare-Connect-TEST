@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { Bell, CalendarCog, CalendarDays, ChevronDown, CircleHelp, ExternalLink, LogOut, PackageCheck, Search, Settings, Store } from "lucide-react";
+import { Bell, CalendarCog, CalendarDays, ChevronDown, CircleHelp, ExternalLink, LogOut, PackageCheck, PackageX, Search, Settings, Store } from "lucide-react";
 import { LogoPetCare } from "@/components/ui/LogoPetCare";
 import { useMenuSuspenso } from "@/hooks/useMenuSuspenso";
 import { AvatarLoja } from "./AvatarLoja";
 import { SeloEmBreve } from "./ItemMenuLojista";
-import { INICIO_LOJISTA } from "./itensMenuLojista";
+import { INICIO_LOJISTA, PRODUTOS_SEM_ESTOQUE } from "./itensMenuLojista";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-lima/60";
 const BOTAO_ICONE = `relative flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10 ${FOCO}`;
@@ -55,7 +55,8 @@ function MenuPendencias({ pendencias }) {
   const menu = useMenuSuspenso();
   const pedidos = Number(pendencias?.pedidos_a_preparar || 0);
   const agendamentos = Number(pendencias?.agendamentos_hoje || 0);
-  const total = pedidos + agendamentos;
+  const semEstoque = Number(pendencias?.produtos_sem_estoque || 0);
+  const total = pedidos + agendamentos + semEstoque;
 
   return (
     <div ref={menu.refContainer} className="relative">
@@ -89,6 +90,12 @@ function MenuPendencias({ pendencias }) {
             <Link to="/lojista/agenda" onClick={menu.fechar} className={ITEM_MENU}>
               <CalendarDays aria-hidden="true" className="h-4 w-4 shrink-0 text-pc-verde-700" />
               {agendamentos === 1 ? "1 agendamento hoje" : `${agendamentos} agendamentos hoje`}
+            </Link>
+          )}
+          {semEstoque > 0 && (
+            <Link to={PRODUTOS_SEM_ESTOQUE} onClick={menu.fechar} className={ITEM_MENU}>
+              <PackageX aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-700" />
+              {semEstoque === 1 ? "1 produto sem estoque" : `${semEstoque} produtos sem estoque`}
             </Link>
           )}
         </div>

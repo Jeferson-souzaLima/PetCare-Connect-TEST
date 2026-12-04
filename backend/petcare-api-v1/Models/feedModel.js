@@ -1,4 +1,5 @@
 const db = require("../db");
+const { produtoNaVitrineSql } = require("../utils/vitrineProduto");
 
 const { RAIO_PADRAO_KM, FAIXAS_FEED_KM } = require("../Config/geolocalizacaoConfig");
 
@@ -33,7 +34,7 @@ function montarConsulta(comLocalizacao) {
         WITH itens AS (
             SELECT 'produto' AS tipo, p.id, p.loja_id, p.nome, p.preco, p.estoque, NULL AS duracao_min
             FROM produtos p
-            WHERE p.ativo = 1
+            WHERE ${produtoNaVitrineSql('p.')}
             UNION ALL
             SELECT 'servico' AS tipo, s.id, s.loja_id, s.nome, s.preco, NULL AS estoque, s.duracao_min
             FROM servicos s

@@ -18,14 +18,17 @@ function precoValido(valor, ativo) {
     return Number.isFinite(preco) && minimoOk && preco <= PRECO_MAXIMO && Math.round(preco * 100) === preco * 100;
 }
 
-/** Mensagem do primeiro problema encontrado, ou null quando está tudo certo. */
-function validarProduto({ nome, preco, estoque, ativo }) {
+/**
+ * Mensagem do primeiro problema encontrado, ou null quando está tudo certo.
+ * Na edição (exigirEstoque false) o estoque pode ficar de fora: a loja mantém o atual.
+ */
+function validarProduto({ nome, preco, estoque, ativo }, { exigirEstoque = true } = {}) {
     if (!String(nome ?? '').trim()) return 'Informe o nome do produto.';
     if (!precoValido(preco, ativo)) return 'Informe um preço maior que zero (ex.: 12,90).';
-    if (estoque !== undefined && estoque !== null && estoque !== '') {
-        const quantidade = Number(estoque);
-        if (!Number.isInteger(quantidade) || quantidade < 0) return 'O estoque deve ser um número inteiro, zero ou maior.';
-    }
+    // Obrigatório no cadastro: sem estoque o produto não aparece na vitrine nem pode ser comprado.
+    if (estoque === undefined && !exigirEstoque) return null;
+    const quantidade = numero(estoque);
+    if (!Number.isInteger(quantidade) || quantidade < 0) return 'Informe o estoque: um número inteiro, zero ou maior.';
     return null;
 }
 

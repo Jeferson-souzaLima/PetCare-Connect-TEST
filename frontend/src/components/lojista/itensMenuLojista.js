@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 
 export const INICIO_LOJISTA = "/perfil-lojista";
+/** Lista de produtos já filtrada nos que estão sem estoque (aviso do painel e pendências). */
+export const PRODUTOS_SEM_ESTOQUE = "/lojista/produtos?filtro=sem_estoque";
 
 /*
  * Menu da área do lojista. "emBreve" marca o que ainda não tem funcionalidade:
@@ -21,7 +23,7 @@ export const INICIO_LOJISTA = "/perfil-lojista";
  */
 export const ITENS_PRINCIPAIS = [
   { id: "painel", rotulo: "Painel Principal", icone: House, destino: INICIO_LOJISTA },
-  { id: "produtos", rotulo: "Produtos", icone: Package, destino: "/lojista/produtos" },
+  { id: "produtos", rotulo: "Produtos", icone: Package, destino: "/lojista/produtos", contador: "produtos_sem_estoque" },
   { id: "servicos", rotulo: "Serviços", icone: Scissors, destino: "/lojista/servicos" },
   { id: "pedidos", rotulo: "Pedidos", icone: PackageCheck, destino: "/lojista/pedidos", contador: "pedidos_a_preparar" },
   { id: "agenda", rotulo: "Agendamentos", icone: CalendarDays, destino: "/lojista/agenda", contador: "agendamentos_hoje" },
