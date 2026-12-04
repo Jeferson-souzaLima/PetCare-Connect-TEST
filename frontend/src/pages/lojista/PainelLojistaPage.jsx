@@ -1,6 +1,7 @@
 import { useOutletContext } from "react-router-dom";
 import AvisoLojaPendente from "@/components/perfil/AvisoLojaPendente";
 import { AcoesRapidas } from "@/components/lojista/painel/AcoesRapidas";
+import { AvisoSemEstoque } from "@/components/lojista/painel/AvisoSemEstoque";
 import { BannerBoasVindas } from "@/components/lojista/painel/BannerBoasVindas";
 import { CartoesIndicadores } from "@/components/lojista/painel/CartoesIndicadores";
 import { FaixaDistribuidores } from "@/components/lojista/painel/FaixaDistribuidores";
@@ -23,6 +24,8 @@ export default function PainelLojistaPage() {
           Não foi possível carregar os números da loja agora. Tente novamente em alguns instantes.
         </p>
       )}
+
+      <AvisoSemEstoque total={Number(dados?.pendencias?.produtos_sem_estoque || 0)} />
 
       <CartoesIndicadores indicadores={dados?.indicadores} carregando={carregando} />
 

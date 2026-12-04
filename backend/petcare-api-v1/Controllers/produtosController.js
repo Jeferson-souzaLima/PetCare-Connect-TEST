@@ -121,7 +121,9 @@ exports.atualizarProduto = (req, res) => {
     const produtoId = req.params.id;
     const loja_id = req.usuario.loja_id;
 
-    const problema = validarProduto(req.body);
+    // Sem "estoque" no corpo, o estoque atual fica como está (as vendas podem tê-lo mudado
+    // desde que a tela do lojista foi aberta).
+    const problema = validarProduto(req.body, { exigirEstoque: false });
     if (problema) {
         return res.status(400).json({ mensagem: problema });
     }

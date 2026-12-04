@@ -1,4 +1,5 @@
 const db = require('../db');
+const { produtoNaVitrineSql } = require('../utils/vitrineProduto');
 const { consultar } = require('../utils/transacao');
 
 // Só o termo e a quantidade de resultados: sem usuário nem IP.
@@ -68,7 +69,7 @@ function buscarProdutos(termo, limite, callback) {
            AND pi.principal = 1
 
         WHERE
-            p.ativo = 1
+            ${produtoNaVitrineSql('p.')}
             AND (
                 p.nome LIKE ?
                 OR p.descricao LIKE ?

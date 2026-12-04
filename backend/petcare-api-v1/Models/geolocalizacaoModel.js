@@ -1,4 +1,5 @@
 const db = require("../db");
+const { produtoNaVitrineSql } = require("../utils/vitrineProduto");
 
 const {
     RAIO_PADRAO_KM,
@@ -199,7 +200,7 @@ exports.buscarProdutos = (
 
         WHERE
 
-            p.ativo = 1
+            ${produtoNaVitrineSql('p.')}
 
             AND l.ativo = 1
 
@@ -323,7 +324,7 @@ exports.buscarProdutos = (
 
                     WHERE
 
-                        p.ativo = 1
+                        ${produtoNaVitrineSql('p.')}
 
                         AND l.ativo = 1
 

@@ -1,4 +1,5 @@
 const db = require('../db');
+const { produtoNaVitrineSql } = require('../utils/vitrineProduto');
 const { entregaDisponivelSql } = require('../utils/entregaLoja');
 
 //
@@ -68,7 +69,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
         INNER JOIN lojas l
             ON l.id = p.loja_id
         WHERE
-            p.ativo = 1
+            ${produtoNaVitrineSql('p.')}
             AND l.ativo = 1${termo.sql}
     `;
 
@@ -108,7 +109,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
                     ON l.id = p.loja_id
 
                 WHERE
-                    p.ativo = 1
+                    ${produtoNaVitrineSql('p.')}
                     AND l.ativo = 1${termo.sql}
             ),
 
@@ -235,17 +236,22 @@ exports.create = (produto, callback) => {
 // ===============================
 // ATUALIZAR
 // ===============================
+// estoque undefined: mantém o estoque atual (não desfaz as baixas das vendas).
 exports.update = (id, dados, callback) => {
 
     const { nome, descricao, preco, estoque, ativo } = dados;
+    const comEstoque = estoque !== undefined;
 
     const query = `
         UPDATE produtos
-        SET nome = ?, descricao = ?, preco = ?, estoque = ?, ativo = ?
+        SET nome = ?, descricao = ?, preco = ?, ${comEstoque ? 'estoque = ?, ' : ''}ativo = ?
         WHERE id = ?
     `;
 
-    db.query(query, [nome, descricao, preco, estoque, ativo, id], callback);
+    const valores = comEstoque
+        ? [nome, descricao, preco, estoque, ativo, id]
+        : [nome, descricao, preco, ativo, id];
+    db.query(query, valores, callback);
 };
 
 //
@@ -360,7 +366,7 @@ exports.getAtivosByLojaId = (lojaId, callback) => {
         JOIN lojas l ON l.id = p.loja_id
         LEFT JOIN produtoimagens pi ON pi.produto_id = p.id
         WHERE p.loja_id = ?
-          AND p.ativo = 1
+          AND ${produtoNaVitrineSql('p.')}
         ORDER BY p.id DESC
     `;
 
