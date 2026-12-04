@@ -5,11 +5,12 @@ const { comServidor, pedir, simularBanco, USUARIOS } = require('./apoioAcesso');
 
 const db = require('../db');
 const relatoriosRoutes = require('../Routes/relatorios');
-const { agoraNoHorarioDasLojas, adicionarDias } = require('../utils/dataLocal');
+const { agoraNoHorarioDasLojas, adicionarDias, mesAteADataEAnterior } = require('../utils/dataLocal');
 
 const { data: HOJE } = agoraNoHorarioDasLojas();
 const INICIO = adicionarDias(HOJE, -29);
 const ONTEM_DO_PERIODO_ANTERIOR = adicionarDias(INICIO, -1);
+const MES = mesAteADataEAnterior(HOJE);
 
 const regras = ({ vendas = [], proximos = [] } = {}) => [
     [/DATE_FORMAT\(pg\.updated_at/, vendas],
@@ -44,9 +45,9 @@ test('painel compara os últimos 30 dias com os 30 anteriores, só da loja do to
         const r = await pedir(base, 'GET', '/relatorios/painel', USUARIOS.lojista);
         assert.equal(r.status, 200);
         assert.deepEqual(r.body.periodo, { data_inicial: INICIO, data_final: HOJE });
-        assert.deepEqual(r.body.indicadores, {
-            recebido: { atual: 135.45, anterior: 90, variacao: 50.5 },
-            vendas: { atual: 150.5, anterior: 100, variacao: 50.5 },
+        const { ganhos_mes: ganhosMes, ...indicadores } = r.body.indicadores;
+        assert.ok(ganhosMes.atual >= 63.45, 'hoje sempre está no mês atual');
+        assert.deepEqual(indicadores, {
             pedidos: { atual: 3, anterior: 2, variacao: 50 },
             agendamentos: { atual: 6, anterior: 4, variacao: 50 },
             novos_clientes: { atual: 3, anterior: 0, variacao: null }
@@ -75,10 +76,42 @@ test('sem vendas, o painel mostra zeros e sem variação', async (t) => {
     await comServidor('/relatorios', relatoriosRoutes, async (base) => {
         const r = await pedir(base, 'GET', '/relatorios/painel', USUARIOS.lojista);
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body.indicadores.vendas, { atual: 0, anterior: 0, variacao: null });
-        assert.deepEqual(r.body.indicadores.recebido, { atual: 0, anterior: 0, variacao: null });
+        assert.deepEqual(r.body.indicadores.ganhos_mes, { atual: 0, anterior: 0, variacao: null });
         assert.ok(r.body.vendas_por_dia.every((dia) => dia.receita === 0));
     });
+});
+
+test('ganhos do mês: do dia 1º até hoje, contra o mesmo trecho do mês anterior', async (t) => {
+    const consultas = simularBanco(t, db, regras({
+        vendas: [
+            { data: adicionarDias(MES.anterior.inicio, -1), receita: '999.00', liquido: '900.00', pedidos: 1 },
+            { data: MES.anterior.inicio, receita: '50.00', liquido: '40.00', pedidos: 1 },
+            // Dia seguinte ao trecho anterior (fora da comparação), quando ainda é do mês anterior.
+            ...(adicionarDias(MES.anterior.fim, 1) < MES.atual.inicio
+                ? [{ data: adicionarDias(MES.anterior.fim, 1), receita: '999.00', liquido: '900.00', pedidos: 1 }]
+                : []),
+            { data: MES.atual.inicio, receita: '70.00', liquido: '60.00', pedidos: 1 }
+        ]
+    }));
+
+    await comServidor('/relatorios', relatoriosRoutes, async (base) => {
+        const r = await pedir(base, 'GET', '/relatorios/painel', USUARIOS.lojista);
+        assert.equal(r.status, 200);
+        assert.deepEqual(r.body.indicadores.ganhos_mes, { atual: 60, anterior: 40, variacao: 50 });
+    });
+
+    // As vendas são buscadas desde o dia 1º do mês anterior, mesmo quando ele é anterior aos 60 dias.
+    const vendas = consultas.find((c) => /DATE_FORMAT\(pg\.updated_at/.test(c.sql));
+    assert.ok(vendas.values[2] <= `${MES.anterior.inicio} 00:00:00`);
+});
+
+test('mês até a data e o mesmo trecho do mês anterior', () => {
+    assert.deepEqual(mesAteADataEAnterior('2026-12-03'), {
+        atual: { inicio: '2026-12-01', fim: '2026-12-03' },
+        anterior: { inicio: '2026-11-01', fim: '2026-11-03' }
+    });
+    assert.deepEqual(mesAteADataEAnterior('2026-03-31').anterior, { inicio: '2026-02-01', fim: '2026-02-28' });
+    assert.deepEqual(mesAteADataEAnterior('2026-01-15').anterior, { inicio: '2025-12-01', fim: '2025-12-15' });
 });
 
 test('horário das lojas usa o fuso de Brasília', () => {

@@ -175,9 +175,10 @@ const LIMITE_PROXIMOS_AGENDAMENTOS = 3;
 /*
  * Números da home do lojista: período atual [inicio, fim) e o anterior
  * [inicioAnterior, inicio), de mesmo tamanho, para comparar.
+ * As vendas por dia começam em inicioDasVendas (que também cobre o mês anterior inteiro).
  * agora e hoje estão no horário das lojas (os agendamentos são gravados assim).
  */
-exports.obterPainelDaLoja = async (lojaId, { inicioAnterior, inicio, fim, agora, hoje }) => {
+exports.obterPainelDaLoja = async (lojaId, { inicioAnterior, inicioDasVendas, inicio, fim, agora, hoje }) => {
     const [vendasPorDia, agendamentos, novosClientes, proximosAgendamentos, pendencias] = await Promise.all([
         executar(
             `SELECT
@@ -190,7 +191,7 @@ exports.obterPainelDaLoja = async (lojaId, { inicioAnterior, inicio, fim, agora,
               AND pg.updated_at < ?
             GROUP BY data
             ORDER BY data ASC`,
-            [lojaId, lojaId, inicioAnterior, fim]
+            [lojaId, lojaId, inicioDasVendas, fim]
         ),
         executar(
             `SELECT

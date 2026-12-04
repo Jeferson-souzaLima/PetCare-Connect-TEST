@@ -1,7 +1,7 @@
 const relatoriosModel = require('../Models/relatoriosModel');
 const { registrarErroInterno } = require('../utils/erroInterno');
 const { calcularLiquido } = require('../Services/comissaoService');
-const { agoraNoHorarioDasLojas, adicionarDias } = require('../utils/dataLocal');
+const { agoraNoHorarioDasLojas, adicionarDias, mesAteADataEAnterior } = require('../utils/dataLocal');
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const LIMITE_DIAS_PERIODO = 366;
@@ -134,10 +134,14 @@ exports.obterPainel = async (req, res) => {
     const dataInicial = adicionarDias(hoje, -(DIAS_DO_PAINEL - 1));
     const inicioAnterior = adicionarDias(dataInicial, -DIAS_DO_PAINEL);
     const fimExclusivo = adicionarDias(hoje, 1);
+    const mes = mesAteADataEAnterior(hoje);
+    // As vendas por dia cobrem os 60 dias e também o mês anterior inteiro, para os ganhos do mês.
+    const inicioDasVendas = mes.anterior.inicio < inicioAnterior ? mes.anterior.inicio : inicioAnterior;
 
     try {
         const painel = await relatoriosModel.obterPainelDaLoja(lojaId, {
             inicioAnterior: `${inicioAnterior} 00:00:00`,
+            inicioDasVendas: `${inicioDasVendas} 00:00:00`,
             inicio: `${dataInicial} 00:00:00`,
             fim: `${fimExclusivo} 00:00:00`,
             agora,
@@ -146,16 +150,19 @@ exports.obterPainel = async (req, res) => {
 
         const porDia = new Map(painel.vendasPorDia.map((linha) => [linha.data, linha]));
         const soma = (linhas, campo) => linhas.reduce((total, linha) => total + Number(linha[campo]), 0);
-        const doPeriodoAnterior = painel.vendasPorDia.filter((linha) => linha.data < dataInicial);
-        const doPeriodoAtual = painel.vendasPorDia.filter((linha) => linha.data >= dataInicial);
+        const entre = (inicio, fim) => painel.vendasPorDia.filter((linha) => linha.data >= inicio && linha.data <= fim);
+        const doPeriodoAnterior = entre(inicioAnterior, adicionarDias(dataInicial, -1));
+        const doPeriodoAtual = entre(dataInicial, hoje);
         const centavos = (valor) => Math.round(valor * 100) / 100;
 
         return res.json({
             periodo: { data_inicial: dataInicial, data_final: hoje },
             indicadores: {
-                // recebido: o que a loja recebe (líquido); vendas: o que os clientes pagaram.
-                recebido: indicador(centavos(soma(doPeriodoAtual, 'liquido')), centavos(soma(doPeriodoAnterior, 'liquido'))),
-                vendas: indicador(centavos(soma(doPeriodoAtual, 'receita')), centavos(soma(doPeriodoAnterior, 'receita'))),
+                // ganhos_mes: o que a loja recebe (líquido) do dia 1º até hoje, contra o mesmo trecho do mês anterior.
+                ganhos_mes: indicador(
+                    centavos(soma(entre(mes.atual.inicio, mes.atual.fim), 'liquido')),
+                    centavos(soma(entre(mes.anterior.inicio, mes.anterior.fim), 'liquido'))
+                ),
                 pedidos: indicador(soma(doPeriodoAtual, 'pedidos'), soma(doPeriodoAnterior, 'pedidos')),
                 agendamentos: indicador(Number(painel.agendamentos.atual), Number(painel.agendamentos.anterior)),
                 novos_clientes: indicador(Number(painel.novosClientes.atual), Number(painel.novosClientes.anterior))
