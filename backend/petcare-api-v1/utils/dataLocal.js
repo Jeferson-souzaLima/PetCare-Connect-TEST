@@ -29,4 +29,19 @@ function adicionarDias(data, dias) {
     return resultado.toISOString().slice(0, 10);
 }
 
-module.exports = { agoraNoHorarioDasLojas, adicionarDias };
+/**
+ * Mês até a data (do dia 1º até `data`) e o mesmo trecho do mês anterior, para comparar.
+ * Se o mês anterior for mais curto, o trecho anterior termina no último dia dele.
+ */
+function mesAteADataEAnterior(data) {
+    const [ano, mes, dia] = data.split('-').map(Number);
+    const inicioAnterior = new Date(Date.UTC(ano, mes - 2, 1));
+    const ultimoDiaAnterior = new Date(Date.UTC(ano, mes - 1, 0)).getUTCDate();
+    const fimAnterior = new Date(Date.UTC(ano, mes - 2, Math.min(dia, ultimoDiaAnterior)));
+    return {
+        atual: { inicio: `${data.slice(0, 7)}-01`, fim: data },
+        anterior: { inicio: inicioAnterior.toISOString().slice(0, 10), fim: fimAnterior.toISOString().slice(0, 10) }
+    };
+}
+
+module.exports = { agoraNoHorarioDasLojas, adicionarDias, mesAteADataEAnterior };
