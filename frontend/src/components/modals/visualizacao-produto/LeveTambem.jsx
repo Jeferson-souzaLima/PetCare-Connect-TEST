@@ -5,6 +5,7 @@ import { useCarrinho } from "@/context/CarrinhoContext";
 import { buscarProdutosDaLoja } from "@/services/produtoService";
 import { getMediaUrl } from "@/services/mediaUrl";
 import { formatarMoeda } from "@/utils/formatadores";
+import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
 import { itemDoCarrinho, somaPrecos, sugestoesLeveTambem } from "@/utils/produtoRapido";
 
 function Sugestao({ produto, adicionado, aoAdicionar, aoVer }) {
@@ -23,7 +24,10 @@ function Sugestao({ produto, adicionado, aoAdicionar, aoVer }) {
         <button type="button" onClick={() => aoVer(produto.id)} className="line-clamp-2 text-left text-sm font-semibold leading-tight text-pc-texto hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700">
           {produto.nome}
         </button>
-        <p className="mt-1 text-base font-bold text-pc-verde-900">{formatarMoeda(produto.preco)}</p>
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+          <PrecoAnterior produto={produto} />
+          <span className="text-base font-bold text-pc-verde-900">{formatarMoeda(produto.preco)}</span>
+        </p>
       </div>
       <button
         type="button"

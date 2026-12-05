@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, Package, ShoppingCart } from "lucide-react";
 import { useCarrinho } from "@/context/CarrinhoContext";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
+import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { getMediaUrl } from "@/services/mediaUrl";
 import { VisualizacaoRapidaProduto } from "@/components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "@/hooks/useVisualizacaoRapida";
@@ -32,6 +33,7 @@ export function ProdutoCardHome({ produto, logado }) {
 
   return (
     <article className="relative flex h-full flex-col rounded-pc-card bg-white p-3 shadow-pc-card">
+      <SeloDesconto produto={produto} className="absolute left-2 top-2 z-10" />
       {logado && <FavoriteButton tipo="produto" referenciaId={produto.id} className="absolute right-2 top-2 z-10" />}
       <Link to={`/produtos/${produto.id}`} onClick={(evento) => rapida.aoClicarProduto(evento, produto.id)} className="flex flex-1 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
         <span className="flex h-28 items-center justify-center">
@@ -45,7 +47,10 @@ export function ProdutoCardHome({ produto, logado }) {
         {produto.loja?.nome && <span className="mt-0.5 truncate text-xs text-pc-texto-suave">{produto.loja.nome}</span>}
       </Link>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-base font-bold text-pc-verde-900">{formatarMoeda(produto.preco)}</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <PrecoAnterior produto={produto} />
+          <span className="text-base font-bold text-pc-verde-900">{formatarMoeda(produto.preco)}</span>
+        </span>
         <button
           type="button"
           onClick={adicionar}

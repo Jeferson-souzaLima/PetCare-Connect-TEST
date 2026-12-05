@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingCart, Check } from "lucide-react";
 import { FavoriteButton } from "../ui/FavoriteButton";
+import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { useCarrinho } from "../../context/CarrinhoContext";
 import { VisualizacaoRapidaProduto } from "@/components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "@/hooks/useVisualizacaoRapida";
@@ -65,6 +66,8 @@ export function ProductCard({
           ${className}
         `}
       >
+        <SeloDesconto produto={produto} className="absolute left-3 top-3 z-20" />
+
         {/* Favorito */}
         <FavoriteButton
           tipo="produto"
@@ -111,8 +114,11 @@ export function ProductCard({
 
         {/* Preço + Carrinho */}
         <div className="px-3 pb-3 pt-0 flex items-center justify-between gap-3">
-          <span className="text-lg font-bold text-[#0E5617]">
-            {precoFormatado}
+          <span className="flex min-w-0 flex-col leading-tight">
+            <PrecoAnterior produto={produto} />
+            <span className="text-lg font-bold text-[#0E5617]">
+              {precoFormatado}
+            </span>
           </span>
 
           <button

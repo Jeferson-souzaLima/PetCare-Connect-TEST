@@ -1,5 +1,5 @@
 const db = require("../db");
-const { produtoNaVitrineSql } = require("../utils/vitrineProduto");
+const { camposPrecoSql, produtoNaVitrineSql } = require("../utils/vitrineProduto");
 
 const {
     RAIO_PADRAO_KM,
@@ -261,6 +261,7 @@ exports.buscarProdutos = (
                     produtos_selecionados.produto_nome,
                     produtos_selecionados.descricao,
                     produtos_selecionados.preco,
+                    produtos_selecionados.preco_original,
                     produtos_selecionados.estoque,
                     produtos_selecionados.ativo,
 
@@ -281,7 +282,7 @@ exports.buscarProdutos = (
                         p.id AS produto_id,
                         p.nome AS produto_nome,
                         p.descricao,
-                        p.preco,
+                        ${camposPrecoSql('p.')},
                         p.estoque,
                         p.ativo,
 
@@ -554,6 +555,7 @@ function agruparProdutos(results) {
                 nome: row.produto_nome,
                 descricao: row.descricao,
                 preco: row.preco,
+                preco_original: row.preco_original,
                 estoque: row.estoque,
                 ativo: row.ativo,
                 loja_id: row.loja_id,

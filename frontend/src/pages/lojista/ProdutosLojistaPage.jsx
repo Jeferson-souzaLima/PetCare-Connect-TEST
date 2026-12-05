@@ -5,6 +5,8 @@ import api from "@/services/api";
 import { contarPorSelo, dadosDaEdicao, FILTROS_PRODUTO, filtrarPorNome, filtrarPorSelo, seloDoItem, semEstoque } from "@/utils/catalogoLojista";
 import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
+import { CamposPromocao } from "@/components/lojista/catalogo/CamposPromocao";
+import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
 import { FaTrash, FaImage } from "react-icons/fa";
@@ -35,6 +37,8 @@ export default function ProdutosLojistaPage() {
     nome: "",
     descricao: "",
     preco: "",
+    preco_promocional: "",
+    promocao_ate: "",
     estoque: "",
     ativo: 1,
   });
@@ -74,6 +78,8 @@ export default function ProdutosLojistaPage() {
       nome: "",
       descricao: "",
       preco: "",
+      preco_promocional: "",
+      promocao_ate: "",
       estoque: "",
       ativo: 1,
     });
@@ -274,6 +280,7 @@ export default function ProdutosLojistaPage() {
                 className="h-24 w-24 shrink-0 rounded-xl object-contain"
               />
             }
+            preco={<PrecoCatalogo item={produto} />}
             detalhe={`${Number(produto.estoque) || 0} em estoque`}
             selo={seloDoItem(produto, ESTOQUE)}
             aoEditar={editarProduto}
@@ -336,6 +343,8 @@ export default function ProdutosLojistaPage() {
                   />
                 </label>
               </div>
+
+              <CamposPromocao form={form} aoMudar={(campos) => setForm({ ...form, ...campos })} />
 
               <label className={ROTULO}>
                 Descrição

@@ -1,4 +1,5 @@
 const db = require("../db");
+const { camposPrecoSql } = require('../utils/vitrineProduto');
 
 // ===============================
 // ADICIONAR FAVORITO
@@ -100,7 +101,7 @@ exports.listarProdutos = (ids, callback) => {
         SELECT
             p.id,
             p.nome,
-            p.preco,
+            ${camposPrecoSql('p.')},
 
             l.id AS loja_id,
             l.nome_fantasia AS loja_nome,
@@ -138,6 +139,7 @@ exports.listarProdutos = (ids, callback) => {
                 id: produto.id,
                 nome: produto.nome,
                 preco: produto.preco,
+                preco_original: produto.preco_original,
 
                 imagens: produto.imagem
                     ? [{

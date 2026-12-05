@@ -16,6 +16,7 @@ import { useCarrinho } from "../context/CarrinhoContext";
 import { VisualizacaoRapidaProduto } from "../components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "../hooks/useVisualizacaoRapida";
 import { AvisoLojaSemPagamento, BotaoIndisponivelOnline } from "../components/loja/AvisoLojaSemPagamento";
+import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
 import { textoSemMarkdown } from "../utils/formatadores";
 
 export default function LojaDetalhes() {
@@ -514,6 +515,7 @@ export default function LojaDetalhes() {
 
                         {/* PREÇO */}
                         <div className="mt-auto pt-4">
+                          <PrecoAnterior produto={item} />
                           <p className="text-lg font-bold text-[#0E5617]">
                             {formatarPreco(item.preco)}
                           </p>
