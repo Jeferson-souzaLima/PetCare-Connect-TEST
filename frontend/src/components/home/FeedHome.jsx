@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useId, useRef } from "react";
 import { Compass, MapPin, RotateCcw } from "lucide-react";
-import { ServicoCard } from "@/components/cards/ServicoCard";
 import { useFeedHome } from "@/hooks/useFeedHome";
 import { chaveDoFeed, comecaMaisLonge } from "@/utils/feed";
 import { ProdutoCardHome } from "./ProdutoCardHome";
+import { ServicoLinhaFeed } from "./ServicoLinhaFeed";
 
 const BOTAO_TENTAR =
   "inline-flex min-h-[40px] items-center gap-1.5 rounded-pc-pill px-3 font-semibold text-pc-verde-700 hover:bg-pc-verde-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700";
@@ -24,8 +24,8 @@ function useAoChegarNoFim(ativo, aoChegar) {
 function ItemDoFeed({ item, logado }) {
   if (item.tipo === "servico") {
     return (
-      <li className="col-span-2">
-        <ServicoCard servico={item} />
+      <li className="col-span-full">
+        <ServicoLinhaFeed servico={item} />
       </li>
     );
   }
@@ -73,8 +73,8 @@ export function FeedHome({ logado }) {
 
       {feed.estado === "ok" && (
         <>
-          {/* grid-flow-row-dense: os cards de serviço (2 colunas) não deixam buracos na grade;
-              items-start: o card de serviço sem foto não estica; os produtos (self-stretch) ficam do mesmo tamanho. */}
+          {/* Produtos em grade, todos do mesmo tamanho; serviços em linha, na largura toda.
+              grid-flow-row-dense: a linha do serviço não deixa buraco na grade de produtos. */}
           <ul className="grid grid-flow-row-dense grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {feed.itens.map((item, indice) => (
               <Fragment key={chaveDoFeed(item)}>

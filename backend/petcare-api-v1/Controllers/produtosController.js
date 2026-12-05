@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const produtosModel = require('../Models/produtosModel');
+const { marcarMaisVendidos } = require('../Services/maisVendidosService');
 const r2Storage = require('../Services/r2Storage');
 const { adicionarImagensAoProduto } = require('../Services/imagensCatalogoService');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
@@ -44,7 +45,9 @@ exports.listarProdutos = (req, res) => {
                 return responderErroInterno(res, err, "produtosController.listarProdutos");
             }
 
-            res.json(resultado);
+            // Selo "Mais vendido" nos produtos da página.
+            marcarMaisVendidos(resultado.dados)
+                .then((dados) => res.json({ ...resultado, dados }));
 
         }
     );
@@ -70,7 +73,7 @@ exports.getProduto = (req, res) => {
             return res.status(404).json({ mensagem: 'Produto não disponível.' });
         }
 
-        res.json(produto);
+        marcarMaisVendidos([produto]).then(([marcado]) => res.json(marcado));
     });
 };
 
@@ -461,7 +464,7 @@ exports.listarProdutosPorLoja = (req, res) => {
 
     produtosModel.getAtivosByLojaId(loja_id, (err, produtos) => {
         if (err) return responderErroInterno(res, err, "produtosController.listarProdutosPorLoja");
-        res.json(produtos);
+        marcarMaisVendidos(produtos).then((marcados) => res.json(marcados));
     });
 };
 

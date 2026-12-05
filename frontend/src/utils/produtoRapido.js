@@ -33,6 +33,12 @@ export function quantidadeMaxima(produto) {
   return estoqueDe(produto) ?? QUANTIDADE_MAXIMA_SEM_ESTOQUE;
 }
 
+/** Aviso dos cards quando restam de 1 a 5 unidades ("Últimas 3 unidades"); null nos demais casos. */
+export function avisoEstoqueBaixo(produto) {
+  const estoque = estoqueDe(produto);
+  return estoque !== null && estoque > 0 && estoque <= 5 ? textoEstoque(produto) : null;
+}
+
 /** Texto de disponibilidade: "Esgotado", "Últimas 3 unidades" ou "Em estoque". */
 export function textoEstoque(produto) {
   const estoque = estoqueDe(produto);

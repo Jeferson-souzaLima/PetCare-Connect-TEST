@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { disponivel, itemDoCarrinho, quantidadeMaxima, somaPrecos, sugestoesLeveTambem, textoEstoque } from "./produtoRapido.js";
+import { avisoEstoqueBaixo, disponivel, itemDoCarrinho, quantidadeMaxima, somaPrecos, sugestoesLeveTambem, textoEstoque } from "./produtoRapido.js";
 
 const PRODUTO = { id: 5, nome: "Ração", preco: "52.08", estoque: 10, loja: { id: 9, nome: "PetVida" }, imagens: [{ caminho: "a.jpg" }] };
 
@@ -43,4 +43,12 @@ test("sugestoesLeveTambem: sem o produto atual, sem o que já está no carrinho 
 
 test("somaPrecos", () => {
   assert.equal(somaPrecos([{ preco: "14.90" }, { preco: 19.9 }, { preco: null }]), 34.8);
+});
+
+test("avisoEstoqueBaixo: só de 1 a 5 unidades", () => {
+  assert.equal(avisoEstoqueBaixo({ estoque: 1 }), "Última unidade");
+  assert.equal(avisoEstoqueBaixo({ estoque: "5" }), "Últimas 5 unidades");
+  assert.equal(avisoEstoqueBaixo({ estoque: 6 }), null);
+  assert.equal(avisoEstoqueBaixo({ estoque: 0 }), null, "esgotado não aparece na vitrine");
+  assert.equal(avisoEstoqueBaixo({}), null);
 });

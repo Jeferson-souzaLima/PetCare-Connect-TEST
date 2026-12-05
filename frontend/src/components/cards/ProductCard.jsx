@@ -3,11 +3,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingCart, Check } from "lucide-react";
 import { FavoriteButton } from "../ui/FavoriteButton";
-import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
+import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
+import { SelosProduto } from "@/components/ui/SelosProduto";
 import { useCarrinho } from "../../context/CarrinhoContext";
 import { VisualizacaoRapidaProduto } from "@/components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "@/hooks/useVisualizacaoRapida";
-import { itemDoCarrinho } from "@/utils/produtoRapido";
+import { avisoEstoqueBaixo, itemDoCarrinho } from "@/utils/produtoRapido";
 
 export function ProductCard({
   produto,
@@ -66,7 +67,7 @@ export function ProductCard({
           ${className}
         `}
       >
-        <SeloDesconto produto={produto} className="absolute left-3 top-3 z-20" />
+        <SelosProduto produto={produto} className="absolute left-3 top-3 z-20" />
 
         {/* Favorito */}
         <FavoriteButton
@@ -109,6 +110,10 @@ export function ProductCard({
                 {produto.loja?.nome}
               </span>
             </div>
+
+            {avisoEstoqueBaixo(produto) && (
+              <p className="mt-1 text-xs font-semibold text-amber-700">{avisoEstoqueBaixo(produto)}</p>
+            )}
           </div>
         </Link>
 
