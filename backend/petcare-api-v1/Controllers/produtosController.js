@@ -4,7 +4,7 @@ const produtosModel = require('../Models/produtosModel');
 const r2Storage = require('../Services/r2Storage');
 const { adicionarImagensAoProduto } = require('../Services/imagensCatalogoService');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
-const { validarProduto } = require('../utils/validarCatalogo');
+const { promocaoParaGravar, validarProduto } = require('../utils/validarCatalogo');
 const { filtrosProdutos } = require('../utils/filtrosCatalogo');
 
 
@@ -98,6 +98,7 @@ exports.criarProduto = (req, res) => {
         nome,
         descricao,
         preco,
+        ...promocaoParaGravar(req.body),
         estoque,
         ativo: ativo ?? 1
     };
@@ -139,7 +140,10 @@ exports.atualizarProduto = (req, res) => {
             return res.status(403).json({ mensagem: 'Você não pode alterar este produto.' });
         }
 
-        produtosModel.update(produtoId, req.body, (err) => {
+        const { nome, descricao, preco, estoque, ativo } = req.body;
+        const dados = { nome, descricao, preco, estoque, ativo, ...promocaoParaGravar(req.body) };
+
+        produtosModel.update(produtoId, dados, (err) => {
             if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
 
             res.status(200).json({ mensagem: 'Produto atualizado com sucesso!' });

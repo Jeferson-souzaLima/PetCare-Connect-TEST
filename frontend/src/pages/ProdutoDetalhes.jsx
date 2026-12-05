@@ -19,6 +19,7 @@ import { useCarrinho } from "../context/CarrinhoContext";
 import { Footer } from "../components/layout/Footer";
 import { itemDoCarrinho } from "../utils/produtoRapido";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
+import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { textoSemMarkdown } from "../utils/formatadores";
 
 export default function ProdutoDetalhes() {
@@ -276,6 +277,10 @@ export default function ProdutoDetalhes() {
                     Preço unitário
                   </p>
 
+                  <div className="mt-1 flex items-center gap-2">
+                    <PrecoAnterior produto={produto} className="text-sm" />
+                    <SeloDesconto produto={produto} />
+                  </div>
                   <p className="text-3xl md:text-4xl font-bold text-gray-800 mt-1">
                     {precoUnitarioFormatado}
                   </p>

@@ -1,5 +1,6 @@
 const db = require('../db');
 const { transacao } = require('../utils/transacao');
+const { precoVigenteSql } = require('../utils/vitrineProduto');
 
 const executar = (sql, valores = []) => new Promise((resolve, reject) => {
     db.query(sql, valores, (erro, resultado) =>
@@ -190,7 +191,8 @@ async function criarPedidoReservado({ usuarioId, dados }) {
             .join(',');
 
         const produtos = await executar(
-            `SELECT id, nome, preco, estoque
+            // Preço de hoje: o promocional enquanto vale (é o que a vitrine mostrou).
+            `SELECT id, nome, ${precoVigenteSql()} AS preco, estoque
              FROM produtos
              WHERE loja_id = ?
              AND ativo = 1

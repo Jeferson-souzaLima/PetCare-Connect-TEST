@@ -1,5 +1,5 @@
 const db = require('../db');
-const { produtoNaVitrineSql } = require('../utils/vitrineProduto');
+const { camposPrecoSql, produtoNaVitrineSql } = require('../utils/vitrineProduto');
 const { consultar } = require('../utils/transacao');
 
 // Só o termo e a quantidade de resultados: sem usuário nem IP.
@@ -51,7 +51,7 @@ function buscarProdutos(termo, limite, callback) {
         SELECT
             p.id,
             p.nome,
-            p.preco,
+            ${camposPrecoSql('p.')},
 
             l.id AS loja_id,
             l.nome_fantasia AS loja_nome,
@@ -104,6 +104,7 @@ function buscarProdutos(termo, limite, callback) {
                 id: produto.id,
                 nome: produto.nome,
                 preco: produto.preco,
+                preco_original: produto.preco_original,
 
                 imagens: produto.imagem
                     ? [

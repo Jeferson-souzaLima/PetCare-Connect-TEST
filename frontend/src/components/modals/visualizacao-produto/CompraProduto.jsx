@@ -7,6 +7,7 @@ import { useCarrinho } from "@/context/CarrinhoContext";
 import { useAuth } from "@/hooks/useAuth";
 import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
 import { formatarMoeda, textoSemMarkdown } from "@/utils/formatadores";
+import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { disponivel, itemDoCarrinho, quantidadeMaxima, textoEstoque } from "@/utils/produtoRapido";
 
 const BOTAO_QTD =
@@ -71,7 +72,11 @@ export function CompraProduto({ produto, tituloId, aoAdicionar, adicionado, aoFe
 
       {produto.descricao && <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-pc-texto-suave">{textoSemMarkdown(produto.descricao)}</p>}
 
-      <p className="mt-4 text-[2rem] font-bold leading-none text-pc-verde-900">{formatarMoeda(preco)}</p>
+      <div className="mt-4 flex items-center gap-2">
+        <PrecoAnterior produto={produto} className="text-sm" />
+        <SeloDesconto produto={produto} />
+      </div>
+      <p className="mt-1 text-[2rem] font-bold leading-none text-pc-verde-900">{formatarMoeda(preco)}</p>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <span className="text-sm font-semibold text-pc-texto" id={`${tituloId}-qtd`}>

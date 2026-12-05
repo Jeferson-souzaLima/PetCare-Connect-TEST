@@ -69,3 +69,13 @@ test('editar produto sem enviar estoque mantém o estoque atual (não desfaz as 
     assert.match(updates[1].sql, /estoque = \?/);
     assert.deepEqual(updates[1].values, ['Ração', '', '12.90', 7, 0, '1']);
 });
+
+test('preços comuns com centavos são aceitos (ponto flutuante: 79.9 * 100 ≠ 7990)', () => {
+    for (const preco of ['79.90', '19.90', '1.10', '4.35', '0.29', '1234.56', 89.9]) {
+        assert.equal(validarProduto({ nome: 'Ração', preco, estoque: 1 }), null, String(preco));
+        assert.equal(validarServico({ nome: 'Banho', preco, duracao_min: 30 }), null, String(preco));
+    }
+    for (const preco of ['1.999', '12.345']) {
+        assert.match(validarProduto({ nome: 'Ração', preco, estoque: 1 }), /preço/, preco);
+    }
+});

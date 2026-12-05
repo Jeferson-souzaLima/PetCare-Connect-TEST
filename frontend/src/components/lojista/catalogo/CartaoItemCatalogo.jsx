@@ -74,15 +74,16 @@ function MenuAcoes({ item, aoEditar, aoAlternarAtivo, aoExcluir }) {
 
 /**
  * Item do catálogo do lojista (produto ou serviço): imagem, nome, preço, detalhe
- * ("10 em estoque", "30 min"), selo e as ações da engrenagem.
+ * ("10 em estoque", "30 min"), selo e as ações da engrenagem. "preco" substitui o preço
+ * simples (ex.: produto em promoção).
  */
-export function CartaoItemCatalogo({ item, imagem, detalhe, selo, ...acoes }) {
+export function CartaoItemCatalogo({ item, imagem, preco, detalhe, selo, ...acoes }) {
   return (
     <article className="flex items-center gap-4 rounded-[22px] bg-white p-4 shadow-pc-card">
       {imagem}
       <div className="min-w-0 flex-1">
         <h2 className="font-bold text-pc-texto [overflow-wrap:anywhere]">{item.nome}</h2>
-        <p className="font-bold text-pc-verde-700">{formatarMoeda(item.preco)}</p>
+        {preco ?? <p className="font-bold text-pc-verde-700">{formatarMoeda(item.preco)}</p>}
         <p className="text-sm text-pc-texto-suave">{detalhe}</p>
         <div className="mt-1.5">
           <Selo tipo={selo} />

@@ -1,5 +1,5 @@
 const db = require('../db');
-const { produtoNaVitrineSql } = require('../utils/vitrineProduto');
+const { camposPrecoSql, produtoNaVitrineSql, promocaoVigenteSql } = require('../utils/vitrineProduto');
 const { entregaDisponivelSql } = require('../utils/entregaLoja');
 
 //
@@ -90,7 +90,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
                     p.id AS produto_id,
                     p.nome AS produto_nome,
                     p.descricao,
-                    p.preco,
+                    ${camposPrecoSql('p.')},
                     p.estoque,
                     p.ativo,
 
@@ -129,6 +129,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
                 pp.produto_nome,
                 pp.descricao,
                 pp.preco,
+                pp.preco_original,
                 pp.estoque,
                 pp.ativo,
 
@@ -186,7 +187,7 @@ exports.getById = (id, callback) => {
             p.id AS produto_id,
             p.nome AS produto_nome,
             p.descricao,
-            p.preco,
+            ${camposPrecoSql('p.')},
             p.estoque,
             p.ativo,
             p.loja_id,
@@ -222,36 +223,36 @@ exports.getById = (id, callback) => {
 // ===============================
 exports.create = (produto, callback) => {
 
-    const { nome, descricao, preco, estoque, ativo, loja_id } = produto;
+    const { nome, descricao, preco, preco_promocional = null, promocao_ate = null, estoque, ativo, loja_id } = produto;
 
     const query = `
-        INSERT INTO produtos (nome, descricao, preco, estoque, ativo, loja_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
-    db.query(query, [nome, descricao, preco, estoque, ativo, loja_id], callback);
+    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id], callback);
 };
 
 //
 // ===============================
 // ATUALIZAR
 // ===============================
-// estoque undefined: mantém o estoque atual (não desfaz as baixas das vendas).
+// Campos opcionais da edição: undefined mantém o valor atual (o estoque, para não desfazer
+// as baixas das vendas; a promoção, quando a tela não a enviou).
+const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque'];
+
 exports.update = (id, dados, callback) => {
 
-    const { nome, descricao, preco, estoque, ativo } = dados;
-    const comEstoque = estoque !== undefined;
+    const { nome, descricao, preco, ativo } = dados;
+    const opcionais = CAMPOS_OPCIONAIS.filter((campo) => dados[campo] !== undefined);
 
     const query = `
         UPDATE produtos
-        SET nome = ?, descricao = ?, preco = ?, ${comEstoque ? 'estoque = ?, ' : ''}ativo = ?
+        SET nome = ?, descricao = ?, preco = ?, ${opcionais.map((campo) => `${campo} = ?, `).join('')}ativo = ?
         WHERE id = ?
     `;
 
-    const valores = comEstoque
-        ? [nome, descricao, preco, estoque, ativo, id]
-        : [nome, descricao, preco, ativo, id];
-    db.query(query, valores, callback);
+    db.query(query, [nome, descricao, preco, ...opcionais.map((campo) => dados[campo]), ativo, id], callback);
 };
 
 //
@@ -313,6 +314,9 @@ exports.getByLojaId = (lojaId, callback) => {
             p.nome AS produto_nome,
             p.descricao,
             p.preco,
+            p.preco_promocional,
+            DATE_FORMAT(p.promocao_ate, '%Y-%m-%d') AS promocao_ate,
+            ${promocaoVigenteSql('p.')} AS promocao_vigente,
             p.estoque,
             p.ativo,
             p.loja_id,
@@ -349,7 +353,7 @@ exports.getAtivosByLojaId = (lojaId, callback) => {
             p.id AS produto_id,
             p.nome AS produto_nome,
             p.descricao,
-            p.preco,
+            ${camposPrecoSql('p.')},
             p.estoque,
             p.ativo,
             p.loja_id,
@@ -556,6 +560,16 @@ function agruparProdutos(results) {
                     logo: row.loja_logo
                 }
             };
+            // Vitrines: preço normal durante a promoção (para o "de R$ X por R$ Y").
+            if (row.preco_original !== undefined) produtosMap[row.produto_id].preco_original = row.preco_original;
+            // Lista do lojista: a promoção como ele cadastrou e se está valendo hoje.
+            if (row.preco_promocional !== undefined) {
+                Object.assign(produtosMap[row.produto_id], {
+                    preco_promocional: row.preco_promocional,
+                    promocao_ate: row.promocao_ate,
+                    promocao_vigente: Number(row.promocao_vigente) === 1
+                });
+            }
             // Só a consulta de um produto (getById) traz se a loja faz entrega e recebe online.
             if (row.loja_entrega_ativa !== undefined) {
                 produtosMap[row.produto_id].loja.entrega_ativa = Number(row.loja_entrega_ativa) === 1;

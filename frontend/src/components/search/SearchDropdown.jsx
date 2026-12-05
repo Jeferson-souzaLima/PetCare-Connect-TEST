@@ -1,6 +1,7 @@
 import { getMediaUrl, IMAGEM_PADRAO_LOJA, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { Package, Store, Scissors } from "lucide-react";
 import { formatarMoeda } from "@/utils/formatadores";
+import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
 
 export function SearchDropdown({
   busca,
@@ -155,8 +156,11 @@ export function SearchDropdown({
 
                     </div>
 
-                    <span className="text-sm font-semibold text-[#0E5617] whitespace-nowrap">
-                      {formatarMoeda(produto.preco)}
+                    <span className="flex flex-col items-end whitespace-nowrap leading-tight">
+                      <PrecoAnterior produto={produto} />
+                      <span className="text-sm font-semibold text-[#0E5617]">
+                        {formatarMoeda(produto.preco)}
+                      </span>
                     </span>
                   </button>
                 );

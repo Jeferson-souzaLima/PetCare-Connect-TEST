@@ -1,5 +1,5 @@
 const db = require("../db");
-const { produtoNaVitrineSql } = require("../utils/vitrineProduto");
+const { camposPrecoSql, produtoNaVitrineSql } = require("../utils/vitrineProduto");
 
 const { RAIO_PADRAO_KM, FAIXAS_FEED_KM } = require("../Config/geolocalizacaoConfig");
 
@@ -32,11 +32,11 @@ const FAIXA_SQL = `CASE WHEN lf.distancia IS NULL THEN ${FAIXA_SEM_DISTANCIA} ${
 function montarConsulta(comLocalizacao) {
     return `
         WITH itens AS (
-            SELECT 'produto' AS tipo, p.id, p.loja_id, p.nome, p.preco, p.estoque, NULL AS duracao_min
+            SELECT 'produto' AS tipo, p.id, p.loja_id, p.nome, ${camposPrecoSql('p.')}, p.estoque, NULL AS duracao_min
             FROM produtos p
             WHERE ${produtoNaVitrineSql('p.')}
             UNION ALL
-            SELECT 'servico' AS tipo, s.id, s.loja_id, s.nome, s.preco, NULL AS estoque, s.duracao_min
+            SELECT 'servico' AS tipo, s.id, s.loja_id, s.nome, s.preco, NULL AS preco_original, NULL AS estoque, s.duracao_min
             FROM servicos s
             WHERE s.ativo = 1
         ),
@@ -76,7 +76,7 @@ function montarConsulta(comLocalizacao) {
                 COUNT(*) OVER () AS total
             FROM rodadas r
         )
-        SELECT n.tipo, n.id, n.loja_id, n.nome, n.preco, n.estoque, n.duracao_min,
+        SELECT n.tipo, n.id, n.loja_id, n.nome, n.preco, n.preco_original, n.estoque, n.duracao_min,
             n.loja_nome, n.loja_imagem, n.distancia, n.faixa, n.total,
             CASE WHEN n.tipo = 'produto' THEN (
                 SELECT pi.caminho FROM produtoimagens pi
@@ -100,6 +100,7 @@ function paraItemDoFeed(linha) {
     if (linha.tipo === "produto") {
         return {
             ...comum,
+            preco_original: linha.preco_original,
             estoque: linha.estoque,
             imagens: linha.imagem ? [{ caminho: linha.imagem, principal: 1 }] : [],
             loja: { id: linha.loja_id, nome: linha.loja_nome, logo: linha.loja_imagem }
