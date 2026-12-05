@@ -11,20 +11,48 @@ export function juntarFeed(atuais, novos) {
   return [...atuais, ...(novos ?? []).filter((item) => !vistos.has(chaveDoFeed(item)))];
 }
 
-/** Antes deste item entra o separador "Mais longe de você" (primeiro item fora do raio depois de itens perto). */
-export function comecaMaisLonge(itens, indice) {
-  return indice > 0 && itens[indice - 1].perto && !itens[indice].perto;
+/** Quantos itens do rodízio formam um bloco do feed (carrossel + serviços + loja). */
+export const ITENS_POR_BLOCO = 10;
+
+/** Título do carrossel de produtos do bloco, conforme a distância dos itens. */
+function tituloDoBloco(itens) {
+  if (itens.some((item) => item.perto)) return "Perto de você";
+  if (itens.some((item) => item.distancia !== null && item.distancia !== undefined)) return "Mais longe de você";
+  return "Mais para você";
 }
 
-/** De quantos em quantos itens do feed entra um banner patrocinado. */
-export const ITENS_ENTRE_BANNERS = 10;
+/** A loja do item no formato do card de loja (LojaCard). */
+function lojaDoItem(item) {
+  const produto = item.tipo === "produto";
+  return {
+    id: item.loja_id,
+    nome_fantasia: produto ? item.loja?.nome : item.loja_nome,
+    imagem: produto ? item.loja?.logo : item.loja_imagem,
+    distancia: item.distancia ?? undefined,
+    entrega_ativa: item.loja_entrega_ativa,
+  };
+}
 
 /**
- * Banner patrocinado que entra depois do item "indice" (a cada ITENS_ENTRE_BANNERS itens),
- * revezando os impulsionados; null quando não é a vez ou não há nenhum.
+ * Feed em blocos (como no mockup), na ordem do rodízio: a cada ITENS_POR_BLOCO itens,
+ * um carrossel com os produtos, a lista dos serviços e o card de uma loja do trecho
+ * que ainda não apareceu. banner: índice do bloco (para revezar os patrocinados).
  */
-export function bannerDepoisDe(indice, impulsionados) {
-  if (!impulsionados?.length || (indice + 1) % ITENS_ENTRE_BANNERS !== 0) return null;
-  const vez = (indice + 1) / ITENS_ENTRE_BANNERS - 1;
-  return impulsionados[vez % impulsionados.length];
+export function montarBlocosDoFeed(itens, tamanho = ITENS_POR_BLOCO) {
+  const blocos = [];
+  const lojasMostradas = new Set();
+  for (let inicio = 0; inicio < (itens?.length ?? 0); inicio += tamanho) {
+    const trecho = itens.slice(inicio, inicio + tamanho);
+    const comLoja = trecho.find((item) => item.loja_id && !lojasMostradas.has(item.loja_id));
+    if (comLoja) lojasMostradas.add(comLoja.loja_id);
+    blocos.push({
+      chave: chaveDoFeed(trecho[0]),
+      indice: blocos.length,
+      titulo: tituloDoBloco(trecho),
+      produtos: trecho.filter((item) => item.tipo === "produto"),
+      servicos: trecho.filter((item) => item.tipo === "servico"),
+      loja: comLoja ? lojaDoItem(comLoja) : null,
+    });
+  }
+  return blocos;
 }

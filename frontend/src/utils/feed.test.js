@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chaveDoFeed, comecaMaisLonge, juntarFeed, bannerDepoisDe } from "./feed.js";
+import { chaveDoFeed, juntarFeed, montarBlocosDoFeed } from "./feed.js";
 
 test("juntarFeed: produto e serviço com o mesmo id não se anulam; repetidos saem", () => {
   const atuais = [{ tipo: "produto", id: 1 }];
@@ -9,18 +9,20 @@ test("juntarFeed: produto e serviço com o mesmo id não se anulam; repetidos sa
   assert.deepEqual(juntarFeed(atuais, undefined), atuais);
 });
 
-test("comecaMaisLonge: separador só na passagem de perto para longe", () => {
-  const itens = [{ perto: true }, { perto: true }, { perto: false }, { perto: false }];
-  assert.deepEqual(itens.map((_, i) => comecaMaisLonge(itens, i)), [false, false, true, false]);
-  const semLocal = [{ perto: false }, { perto: false }];
-  assert.deepEqual(semLocal.map((_, i) => comecaMaisLonge(semLocal, i)), [false, false]);
-});
+test("montarBlocosDoFeed: carrossel de produtos, serviços e uma loja nova por bloco", () => {
+  const produto = (id, loja, extra = {}) => ({ tipo: "produto", id, loja_id: loja, loja: { id: loja, nome: `Loja ${loja}`, logo: "l.webp" }, perto: true, distancia: 1, loja_entrega_ativa: true, ...extra });
+  const servico = (id, loja, extra = {}) => ({ tipo: "servico", id, loja_id: loja, loja_nome: `Loja ${loja}`, loja_imagem: null, perto: false, distancia: 30, loja_entrega_ativa: false, ...extra });
+  const itens = [produto(1, 8), servico(2, 9), produto(3, 9), servico(4, 8), produto(5, 8, { perto: false, distancia: 40 })];
 
-test("bannerDepoisDe: um a cada 10 itens, revezando os patrocinados", () => {
-  const patrocinados = [{ id: "a" }, { id: "b" }];
-  assert.equal(bannerDepoisDe(8, patrocinados), null);
-  assert.equal(bannerDepoisDe(9, patrocinados).id, "a");
-  assert.equal(bannerDepoisDe(19, patrocinados).id, "b");
-  assert.equal(bannerDepoisDe(29, patrocinados).id, "a");
-  assert.equal(bannerDepoisDe(9, []), null);
+  const blocos = montarBlocosDoFeed(itens, 3);
+  assert.equal(blocos.length, 2);
+  assert.deepEqual(blocos[0].produtos.map((p) => p.id), [1, 3]);
+  assert.deepEqual(blocos[0].servicos.map((s) => s.id), [2]);
+  assert.equal(blocos[0].titulo, "Perto de você");
+  assert.deepEqual(blocos[0].loja, { id: 8, nome_fantasia: "Loja 8", imagem: "l.webp", distancia: 1, entrega_ativa: true });
+  // A loja 8 já apareceu: o segundo bloco mostra a 9 ou, se só tiver a 8, nenhuma.
+  assert.equal(blocos[1].loja, null);
+  assert.equal(blocos[1].titulo, "Mais longe de você");
+  assert.equal(montarBlocosDoFeed([produto(1, 8, { perto: false, distancia: null })])[0].titulo, "Mais para você");
+  assert.deepEqual(montarBlocosDoFeed([]), []);
 });
