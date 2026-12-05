@@ -2,14 +2,14 @@ import { RotateCcw } from "lucide-react";
 import { PainelSecaoHome } from "./PainelSecaoHome";
 
 /**
- * Faixa horizontal da home (lojas, destaques ou serviços) dentro do painel verde-claro, com
+ * Faixa horizontal da home (lojas, destaques ou serviços), no painel verde-claro só se destaque, com
  * título, "Ver todos" e os estados carregando, vazio e erro. `larguraItem` é a largura de cada card.
  */
-export function FaixaHome({ titulo, icone, verMais, faixa, larguraItem, alturaEsqueleto, vazio, aoTentarDeNovo, renderItem }) {
+export function FaixaHome({ titulo, icone, verMais, destaque = false, faixa, larguraItem, alturaEsqueleto, vazio, aoTentarDeNovo, renderItem }) {
   const { itens, estado } = faixa;
 
   return (
-    <PainelSecaoHome titulo={titulo} icone={icone} verTodos={verMais}>
+    <PainelSecaoHome titulo={titulo} icone={icone} verTodos={verMais} destaque={destaque}>
       {estado === "carregando" && (
         <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label={`Carregando ${titulo.toLowerCase()}`}>
           {[0, 1, 2].map((i) => (
@@ -34,8 +34,8 @@ export function FaixaHome({ titulo, icone, verMais, faixa, larguraItem, alturaEs
       )}
 
       {estado === "ok" && (
-        // -mx/px: a rolagem lateral vai até a borda do painel (no celular, da tela), e o primeiro card começa alinhado ao título.
-        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
+        // -mx/px: a rolagem lateral vai até a borda (do painel; no celular, da tela) e o primeiro card começa alinhado ao título.
+        <ul className={`-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 ${destaque ? "" : "md:mx-0 md:scroll-px-0 md:px-0"}`}>
           {itens.map((item) => (
             <li key={item.id} className={`${larguraItem} shrink-0 snap-start`}>
               {renderItem(item)}
