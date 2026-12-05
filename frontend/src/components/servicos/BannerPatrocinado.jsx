@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Clock, PawPrint } from "lucide-react";
+import { FavoriteButton } from "@/components/ui/FavoriteButton";
 import { ImagemSite } from "@/components/ui/ImagemSite";
 import { getMediaUrl } from "@/services/mediaUrl";
 import { formatarMoeda, textoSemMarkdown } from "@/utils/formatadores";
@@ -21,6 +22,7 @@ export function BannerPatrocinado({ servico }) {
       <span className="absolute left-3 top-3 z-10 rounded-pc-pill bg-white/90 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-pc-texto-suave">
         Patrocinado
       </span>
+      <FavoriteButton tipo="servico" referenciaId={servico.id} className="absolute right-3 top-3 z-10" />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col p-4 pt-10 sm:p-5 sm:pt-11">
         <div className="flex items-start gap-2">

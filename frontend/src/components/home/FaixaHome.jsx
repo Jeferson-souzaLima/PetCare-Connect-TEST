@@ -1,30 +1,15 @@
-import { useId } from "react";
-import { Link } from "react-router-dom";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { PainelSecaoHome } from "./PainelSecaoHome";
 
 /**
- * Faixa horizontal da home (lojas, destaques ou serviços) com título, "Ver mais" e os estados
- * carregando, vazio e erro. `larguraItem` define a largura de cada card na faixa.
+ * Faixa horizontal da home (lojas, destaques ou serviços) dentro do painel verde-claro, com
+ * título, "Ver todos" e os estados carregando, vazio e erro. `larguraItem` é a largura de cada card.
  */
-export function FaixaHome({ titulo, icone: Icone, verMais, faixa, larguraItem, alturaEsqueleto, vazio, aoTentarDeNovo, renderItem }) {
-  const tituloId = useId();
+export function FaixaHome({ titulo, icone, verMais, faixa, larguraItem, alturaEsqueleto, vazio, aoTentarDeNovo, renderItem }) {
   const { itens, estado } = faixa;
 
   return (
-    <section aria-labelledby={tituloId}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 id={tituloId} className="flex items-center gap-2 text-lg font-bold text-pc-texto md:text-xl">
-          <Icone size={22} aria-hidden="true" className="shrink-0 text-pc-verde-700" />
-          {titulo}
-        </h2>
-        <Link
-          to={verMais}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-sm font-semibold text-pc-verde-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40"
-        >
-          Ver mais <ArrowRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
-
+    <PainelSecaoHome titulo={titulo} icone={icone} verTodos={verMais}>
       {estado === "carregando" && (
         <div className="flex gap-3 overflow-hidden" aria-busy="true" aria-label={`Carregando ${titulo.toLowerCase()}`}>
           {[0, 1, 2].map((i) => (
@@ -49,7 +34,8 @@ export function FaixaHome({ titulo, icone: Icone, verMais, faixa, larguraItem, a
       )}
 
       {estado === "ok" && (
-        <ul className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
+        // -mx/px: a rolagem lateral vai até a borda do painel, e o primeiro card começa alinhado ao título.
+        <ul className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4">
           {itens.map((item) => (
             <li key={item.id} className={`${larguraItem} shrink-0 snap-start`}>
               {renderItem(item)}
@@ -57,6 +43,6 @@ export function FaixaHome({ titulo, icone: Icone, verMais, faixa, larguraItem, a
           ))}
         </ul>
       )}
-    </section>
+    </PainelSecaoHome>
   );
 }

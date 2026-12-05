@@ -1,4 +1,4 @@
-import { Scissors, Sparkles, Store } from "lucide-react";
+import { Scissors, Star, Store } from "lucide-react";
 import { LojaCard } from "@/components/cards/LojaCard";
 import { useConteudoHome } from "@/hooks/useConteudoHome";
 import { FaixaHome } from "./FaixaHome";
@@ -21,15 +21,15 @@ export function SecoesConteudoHome({ logado }) {
         icone={Store}
         verMais="/lojas"
         faixa={lojas}
-        larguraItem="w-80 max-w-[85vw]"
-        alturaEsqueleto="h-28"
+        larguraItem="w-[22rem] max-w-[86vw]"
+        alturaEsqueleto="h-24"
         vazio="Ainda não há lojas para mostrar."
         aoTentarDeNovo={tentarDeNovo}
         renderItem={(loja) => <LojaCard loja={loja} className="h-full" />}
       />
       <FaixaHome
-        titulo={produtos.perto ? "Destaques perto de você" : "Destaques"}
-        icone={Sparkles}
+        titulo="Destaques da Semana"
+        icone={Star}
         verMais="/produtos"
         faixa={produtos}
         larguraItem="w-40 sm:w-48"
