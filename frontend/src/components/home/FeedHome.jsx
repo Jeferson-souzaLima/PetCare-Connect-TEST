@@ -13,7 +13,7 @@ import { ServicoLinhaFeed } from "./ServicoLinhaFeed";
 const BOTAO_TENTAR =
   "inline-flex min-h-[40px] items-center gap-1.5 rounded-pc-pill px-3 font-semibold text-pc-verde-700 hover:bg-pc-verde-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700";
 
-const ICONE_DO_TITULO = { "Perto de você": MapPin, "Mais longe de você": MapPin, "Mais para você": Sparkles };
+const ICONE_DO_TITULO = { "Perto de você": MapPin, "Mais para você": Sparkles };
 
 /** Carrega a próxima página quando o fim do feed chega perto da tela. */
 function useAoChegarNoFim(ativo, aoChegar) {

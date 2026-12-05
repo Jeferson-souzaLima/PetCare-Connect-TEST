@@ -22,7 +22,7 @@ test("montarBlocosDoFeed: carrossel de produtos, serviços e uma loja nova por b
   assert.deepEqual(blocos[0].loja, { id: 8, nome_fantasia: "Loja 8", imagem: "l.webp", distancia: 1, entrega_ativa: true });
   // A loja 8 já apareceu: o segundo bloco mostra a 9 ou, se só tiver a 8, nenhuma.
   assert.equal(blocos[1].loja, null);
-  assert.equal(blocos[1].titulo, "Mais longe de você");
+  assert.equal(blocos[1].titulo, "Mais para você", "longe do cliente: sem dizer que é longe");
   assert.equal(montarBlocosDoFeed([produto(1, 8, { perto: false, distancia: null })])[0].titulo, "Mais para você");
   assert.deepEqual(montarBlocosDoFeed([]), []);
 });
