@@ -14,11 +14,9 @@ export function juntarFeed(atuais, novos) {
 /** Quantos itens do rodízio formam um bloco do feed (carrossel + serviços + loja). */
 export const ITENS_POR_BLOCO = 10;
 
-/** Título do carrossel de produtos do bloco, conforme a distância dos itens. */
+/** Título do carrossel de produtos do bloco: "Perto de você" quando há itens perto; senão, "Mais para você". */
 function tituloDoBloco(itens) {
-  if (itens.some((item) => item.perto)) return "Perto de você";
-  if (itens.some((item) => item.distancia !== null && item.distancia !== undefined)) return "Mais longe de você";
-  return "Mais para você";
+  return itens.some((item) => item.perto) ? "Perto de você" : "Mais para você";
 }
 
 /** A loja do item no formato do card de loja (LojaCard). */
