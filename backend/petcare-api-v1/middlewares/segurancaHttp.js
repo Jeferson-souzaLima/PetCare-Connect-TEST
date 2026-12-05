@@ -2,17 +2,16 @@ const cors = require('cors');
 const helmet = require('helmet');
 
 /*
- * Origens que podem chamar a API pelo navegador: CORS_ORIGIN (separadas por
- * vírgula) mais o domínio atual do site na Vercel.
+ * Origens que podem chamar a API pelo navegador: só as de CORS_ORIGIN (separadas
+ * por vírgula). Sem a variável, só o site local de desenvolvimento.
  */
 function origensPermitidas() {
-    return [...new Set([
-        ...(process.env.CORS_ORIGIN || 'http://localhost:5173')
+    return [...new Set(
+        (process.env.CORS_ORIGIN || 'http://localhost:5173')
             .split(',')
             .map((origem) => origem.trim())
-            .filter(Boolean),
-        'https://mvp-beige-sigma.vercel.app'
-    ])];
+            .filter(Boolean)
+    )];
 }
 
 /** Cabeçalhos de segurança (M3) e CORS (B4) aplicados a todas as rotas. */
