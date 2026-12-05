@@ -34,8 +34,8 @@ export function FaixaHome({ titulo, icone, verMais, faixa, larguraItem, alturaEs
       )}
 
       {estado === "ok" && (
-        // -mx/px: a rolagem lateral vai até a borda do painel, e o primeiro card começa alinhado ao título.
-        <ul className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:px-4">
+        // -mx/px: a rolagem lateral vai até a borda do painel (no celular, da tela), e o primeiro card começa alinhado ao título.
+        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
           {itens.map((item) => (
             <li key={item.id} className={`${larguraItem} shrink-0 snap-start`}>
               {renderItem(item)}
