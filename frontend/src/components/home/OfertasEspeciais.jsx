@@ -82,7 +82,7 @@ export function OfertasEspeciais() {
   if (!ofertas.length) return null;
 
   return (
-    <PainelSecaoHome titulo="Ofertas Especiais" icone={Tag} verTodos="/produtos?ordem=ofertas" textoVerTodos="Ver todas">
+    <PainelSecaoHome titulo="Ofertas Especiais" icone={Tag} verTodos="/produtos?ordem=ofertas" textoVerTodos="Ver todas" destaque>
       <ul className="grid gap-2.5 lg:grid-cols-2">
         {ofertas.map((produto) => (
           <OfertaLinha key={produto.id} produto={produto} />

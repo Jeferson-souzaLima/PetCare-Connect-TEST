@@ -32,7 +32,7 @@ function useAoChegarNoFim(ativo, aoChegar) {
  * Um bloco do feed, no ritmo do mockup: carrossel de produtos, banner patrocinado (se houver),
  * serviços em linha e o card de uma loja do trecho. Cada parte só aparece se tiver conteúdo.
  */
-function BlocoDoFeed({ bloco, banner, logado }) {
+function BlocoDoFeed({ bloco, banner }) {
   return (
     <>
       {bloco.produtos.length > 0 && (
@@ -41,7 +41,7 @@ function BlocoDoFeed({ bloco, banner, logado }) {
           icone={ICONE_DO_TITULO[bloco.titulo]}
           faixa={{ itens: bloco.produtos, estado: "ok" }}
           larguraItem="w-40 sm:w-48"
-          renderItem={(produto) => <ProdutoCardHome produto={produto} logado={logado} />}
+          renderItem={(produto) => <ProdutoCardHome produto={produto} />}
         />
       )}
       {banner && <BannerPatrocinado servico={banner} />}
@@ -67,7 +67,7 @@ function BlocoDoFeed({ bloco, banner, logado }) {
  * organizado em blocos que se repetem (montarBlocosDoFeed). Cada patrocinado aparece uma vez,
  * um por bloco, na ordem da API (mais perto primeiro; sem localização, rodízio do dia), sem repetir.
  */
-export function FeedHome({ logado }) {
+export function FeedHome() {
   const tituloId = useId();
   const feed = useFeedHome();
   const impulsionados = useImpulsionados();
@@ -105,7 +105,6 @@ export function FeedHome({ logado }) {
                 key={bloco.chave}
                 bloco={bloco}
                 banner={impulsionados[bloco.indice] ?? null}
-                logado={logado}
               />
             ))}
           </div>

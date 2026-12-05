@@ -12,8 +12,8 @@ import { formatarMoeda } from "@/utils/formatadores";
 import { avisoEstoqueBaixo, itemDoCarrinho } from "@/utils/produtoRapido";
 import { descontoPercentual } from "@/utils/precoProduto";
 
-/** Card de produto da vitrine. O coração aparece só para quem está logado. */
-export function ProdutoCardHome({ produto, logado }) {
+/** Card de produto da vitrine. O coração aparece para todos (o visitante vai para o login ao tocar). */
+export function ProdutoCardHome({ produto }) {
   const { adicionarItem } = useCarrinho();
   const [adicionado, setAdicionado] = useState(false);
   const [imagemFalhou, setImagemFalhou] = useState(false);
@@ -38,7 +38,7 @@ export function ProdutoCardHome({ produto, logado }) {
       {/* Como no mockup: Oferta/Mais vendido à esquerda, -N% à direita; o favorito desce para não cobrir o desconto. */}
       <SelosProduto produto={produto} className="absolute left-2 top-2 z-10" />
       <SeloDesconto produto={produto} className="pointer-events-none absolute right-2 top-2 z-10" />
-      {logado && <FavoriteButton tipo="produto" referenciaId={produto.id} className={`absolute right-2 z-10 ${descontoPercentual(produto) ? "top-10" : "top-2"}`} />}
+      <FavoriteButton tipo="produto" referenciaId={produto.id} pequeno className={`absolute right-2 z-10 ${descontoPercentual(produto) ? "top-9" : "top-2"}`} />
       <Link to={`/produtos/${produto.id}`} onClick={(evento) => rapida.aoClicarProduto(evento, produto.id)} className="flex flex-1 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
         <span className="flex h-28 items-center justify-center">
           {imagem && !imagemFalhou ? (

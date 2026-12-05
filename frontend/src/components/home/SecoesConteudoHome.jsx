@@ -11,7 +11,7 @@ import { ServicoLinhaFeed } from "./ServicoLinhaFeed";
  * para a sua página. "Perto de você" só quando a faixa veio da localização escolhida.
  * Entre os destaques e os serviços, as Ofertas Especiais (só com promoção valendo).
  */
-export function SecoesConteudoHome({ logado }) {
+export function SecoesConteudoHome() {
   const { lojas, produtos, servicos, tentarDeNovo } = useConteudoHome();
 
   return (
@@ -29,6 +29,7 @@ export function SecoesConteudoHome({ logado }) {
       />
       <FaixaHome
         titulo="Destaques da Semana"
+        destaque
         icone={Star}
         verMais="/produtos"
         faixa={produtos}
@@ -36,7 +37,7 @@ export function SecoesConteudoHome({ logado }) {
         alturaEsqueleto="h-60"
         vazio="Ainda não há produtos para mostrar."
         aoTentarDeNovo={tentarDeNovo}
-        renderItem={(produto) => <ProdutoCardHome produto={produto} logado={logado} />}
+        renderItem={(produto) => <ProdutoCardHome produto={produto} />}
       />
       <OfertasEspeciais />
       <FaixaHome

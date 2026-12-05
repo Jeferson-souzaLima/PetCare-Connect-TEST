@@ -50,8 +50,8 @@ export default function NovaHomePage() {
             </div>
             <AtalhosCategorias />
             <CardsDestaque />
-            <SecoesConteudoHome logado={Boolean(usuario)} />
-            <FeedHome logado={Boolean(usuario)} />
+            <SecoesConteudoHome />
+            <FeedHome />
           </div>
 
           <HomeAside resumo={resumo} logado={usuario?.tipo === "cliente"} />
