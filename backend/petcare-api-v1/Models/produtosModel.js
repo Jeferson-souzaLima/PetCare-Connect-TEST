@@ -43,7 +43,7 @@ exports.getAll = (callback) => {
 // LISTAR PRODUTOS PAGINADOS (HOME)
 // DISTRIBUÍDOS ENTRE LOJAS
 // ===============================
-// filtros (opcional): { ordem: 'preco_asc' | 'preco_desc' | null, termo: { sql, valores } }
+// filtros (opcional): { ordem: 'preco_asc' | 'preco_desc' | null, soPromocao, termo: { sql, valores } }
 exports.getPaginados = (page, limit, filtros, callback) => {
 
     if (typeof filtros === 'function') {
@@ -54,13 +54,18 @@ exports.getPaginados = (page, limit, filtros, callback) => {
     const offset = (page - 1) * limit;
     const termo = filtros.termo ?? { sql: '', valores: [] };
     const ordemPreco = { preco_asc: 'ASC', preco_desc: 'DESC' }[filtros.ordem];
-    // Sem ordem pedida: produtos intercalados entre as lojas (como antes).
+    // Só ofertas: promoção valendo, do maior desconto ao menor (sem ordem de preço pedida).
+    const promocao = filtros.soPromocao ? ` AND ${promocaoVigenteSql('p.')}` : '';
+    const ordemSemPreco = (prefixo) => (filtros.soPromocao
+        ? `(${prefixo}preco_original - ${prefixo}preco) / ${prefixo}preco_original DESC, ${prefixo}produto_id DESC`
+        // Sem ordem pedida: produtos intercalados entre as lojas (como antes).
+        : `${prefixo}ordem_na_loja ASC, ${prefixo}loja_id ASC, ${prefixo}produto_id DESC`);
     const ordemPaginacao = ordemPreco
         ? `preco ${ordemPreco}, produto_id DESC`
-        : 'ordem_na_loja ASC, loja_id ASC, produto_id DESC';
+        : ordemSemPreco('');
     const ordemFinal = ordemPreco
         ? `pp.preco ${ordemPreco}, pp.produto_id DESC`
-        : 'pp.ordem_na_loja ASC, pp.loja_id ASC, pp.produto_id DESC';
+        : ordemSemPreco('pp.');
 
     // 1. Conta os produtos válidos do catálogo público
     const queryTotal = `
@@ -70,7 +75,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
             ON l.id = p.loja_id
         WHERE
             ${produtoNaVitrineSql('p.')}
-            AND l.ativo = 1${termo.sql}
+            AND l.ativo = 1${termo.sql}${promocao}
     `;
 
     db.query(queryTotal, termo.valores, (err, totalResults) => {
@@ -110,7 +115,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
 
                 WHERE
                     ${produtoNaVitrineSql('p.')}
-                    AND l.ativo = 1${termo.sql}
+                    AND l.ativo = 1${termo.sql}${promocao}
             ),
 
             produtos_paginados AS (

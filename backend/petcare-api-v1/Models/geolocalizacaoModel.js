@@ -1,4 +1,5 @@
 const db = require("../db");
+const { entregaDisponivelSql } = require("../utils/entregaLoja");
 const { camposPrecoSql, produtoNaVitrineSql } = require("../utils/vitrineProduto");
 
 const {
@@ -87,6 +88,7 @@ exports.buscarLojas = (
                     uf,
                     endereco,
                     imagem,
+                    ${entregaDisponivelSql()} AS entrega_ativa,
 
                     (
                         6371 *

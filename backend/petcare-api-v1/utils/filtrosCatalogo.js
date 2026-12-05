@@ -55,7 +55,10 @@ exports.filtrosProdutos = (query) => {
     if (erro) return { erro };
     const ordem = lerOpcao(query.ordem, ORDENS_PRODUTO, 'Ordem inválida.');
     if (ordem.erro) return { erro: ordem.erro };
-    return { ordem: ordem.valor, termo: condicaoTermo('p.nome', termo) };
+    // promocao=1: só produtos com promoção valendo (Ofertas Especiais), do maior desconto ao menor.
+    const promocao = lerOpcao(query.promocao, ['1'], 'Filtro de promoção inválido.');
+    if (promocao.erro) return { erro: promocao.erro };
+    return { ordem: ordem.valor, soPromocao: promocao.valor === '1', termo: condicaoTermo('p.nome', termo) };
 };
 
 exports.filtrosLojas = (query) => {

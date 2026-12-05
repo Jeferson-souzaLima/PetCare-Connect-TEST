@@ -1,4 +1,5 @@
 const feedModel = require("../Models/feedModel");
+const { marcarMaisVendidos } = require("../Services/maisVendidosService");
 const { coordenadasValidas } = require("../utils/coordenadas");
 const { agoraNoHorarioDasLojas } = require("../utils/dataLocal");
 const { registrarErroInterno } = require("../utils/erroInterno");
@@ -42,6 +43,8 @@ exports.listar = (req, res) => {
             registrarErroInterno("feedController.listar", erro);
             return res.status(500).json({ mensagem: "Erro ao carregar o feed." });
         }
-        return res.status(200).json(resultado);
+        // Selo "Mais vendido" nos produtos da página.
+        return marcarMaisVendidos(resultado.dados)
+            .then((dados) => res.status(200).json({ ...resultado, dados }));
     });
 };

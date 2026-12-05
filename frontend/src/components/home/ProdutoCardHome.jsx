@@ -3,12 +3,13 @@ import { Link } from "react-router-dom";
 import { Check, Package, ShoppingCart } from "lucide-react";
 import { useCarrinho } from "@/context/CarrinhoContext";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
-import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
+import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
+import { SelosProduto } from "@/components/ui/SelosProduto";
 import { getMediaUrl } from "@/services/mediaUrl";
 import { VisualizacaoRapidaProduto } from "@/components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "@/hooks/useVisualizacaoRapida";
 import { formatarMoeda } from "@/utils/formatadores";
-import { itemDoCarrinho } from "@/utils/produtoRapido";
+import { avisoEstoqueBaixo, itemDoCarrinho } from "@/utils/produtoRapido";
 
 /** Card de produto da vitrine. O coração aparece só para quem está logado. */
 export function ProdutoCardHome({ produto, logado }) {
@@ -33,7 +34,7 @@ export function ProdutoCardHome({ produto, logado }) {
 
   return (
     <article className="relative flex h-full flex-col rounded-pc-card bg-white p-3 shadow-pc-card">
-      <SeloDesconto produto={produto} className="absolute left-2 top-2 z-10" />
+      <SelosProduto produto={produto} className="absolute left-2 top-2 z-10" />
       {logado && <FavoriteButton tipo="produto" referenciaId={produto.id} className="absolute right-2 top-2 z-10" />}
       <Link to={`/produtos/${produto.id}`} onClick={(evento) => rapida.aoClicarProduto(evento, produto.id)} className="flex flex-1 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
         <span className="flex h-28 items-center justify-center">
@@ -45,6 +46,7 @@ export function ProdutoCardHome({ produto, logado }) {
         </span>
         <span className="mt-2 line-clamp-2 text-sm font-semibold text-pc-texto">{produto.nome}</span>
         {produto.loja?.nome && <span className="mt-0.5 truncate text-xs text-pc-texto-suave">{produto.loja.nome}</span>}
+        {avisoEstoqueBaixo(produto) && <span className="mt-0.5 text-xs font-semibold text-amber-700">{avisoEstoqueBaixo(produto)}</span>}
       </Link>
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className="flex min-w-0 flex-col leading-tight">

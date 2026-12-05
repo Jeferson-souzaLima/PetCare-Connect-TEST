@@ -1,4 +1,5 @@
 const geolocalizacaoModel = require("../Models/geolocalizacaoModel");
+const { marcarMaisVendidos } = require('../Services/maisVendidosService');
 const geocoding = require("../Services/geocodingService");
 const { registrarErroInterno } = require('../utils/erroInterno');
 const { coordenadasValidas } = require('../utils/coordenadas');
@@ -104,15 +105,12 @@ exports.buscar = (req, res) => {
 
                     }
 
-                    return res.status(200).json({
-
+                    // Selo "Mais vendido" nos produtos perto da localização.
+                    return marcarMaisVendidos(produtos.dados).then((dados) => res.status(200).json({
                         lojas,
-
-                        produtos,
-
+                        produtos: { ...produtos, dados },
                         servicos
-
-                    });
+                    }));
 
                 }
 

@@ -1,14 +1,15 @@
 import { Scissors, Sparkles, Store } from "lucide-react";
 import { LojaCard } from "@/components/cards/LojaCard";
-import { ServicoCard } from "@/components/cards/ServicoCard";
 import { useConteudoHome } from "@/hooks/useConteudoHome";
 import { FaixaHome } from "./FaixaHome";
+import { OfertasEspeciais } from "./OfertasEspeciais";
 import { ProdutoCardHome } from "./ProdutoCardHome";
+import { ServicoLinhaFeed } from "./ServicoLinhaFeed";
 
 /**
  * Mistura de conteúdo da home: lojas, produtos em destaque e serviços, cada faixa com "Ver mais"
  * para a sua página. "Perto de você" só quando a faixa veio da localização escolhida.
- * (Sem preço promocional no banco, a faixa de produtos é "Destaques", não "Ofertas da Semana".)
+ * Entre os destaques e os serviços, as Ofertas Especiais (só com promoção valendo).
  */
 export function SecoesConteudoHome({ logado }) {
   const { lojas, produtos, servicos, tentarDeNovo } = useConteudoHome();
@@ -20,8 +21,8 @@ export function SecoesConteudoHome({ logado }) {
         icone={Store}
         verMais="/lojas"
         faixa={lojas}
-        larguraItem="w-64"
-        alturaEsqueleto="h-24"
+        larguraItem="w-80 max-w-[85vw]"
+        alturaEsqueleto="h-28"
         vazio="Ainda não há lojas para mostrar."
         aoTentarDeNovo={tentarDeNovo}
         renderItem={(loja) => <LojaCard loja={loja} className="h-full" />}
@@ -37,16 +38,17 @@ export function SecoesConteudoHome({ logado }) {
         aoTentarDeNovo={tentarDeNovo}
         renderItem={(produto) => <ProdutoCardHome produto={produto} logado={logado} />}
       />
+      <OfertasEspeciais />
       <FaixaHome
         titulo={servicos.perto ? "Serviços perto de você" : "Serviços disponíveis"}
         icone={Scissors}
         verMais="/servicos"
         faixa={servicos}
-        larguraItem="w-72"
-        alturaEsqueleto="h-36"
+        larguraItem="w-80 max-w-[85vw]"
+        alturaEsqueleto="h-24"
         vazio="Ainda não há serviços para mostrar."
         aoTentarDeNovo={tentarDeNovo}
-        renderItem={(servico) => <ServicoCard servico={servico} className="h-full" />}
+        renderItem={(servico) => <ServicoLinhaFeed servico={servico} />}
       />
     </>
   );
