@@ -29,7 +29,8 @@ const MercadoPagoService = {
         marketplaceFee,
         referenciaExterna,
         itens,
-        expiraEm
+        expiraEm,
+        retorno
     }) => {
 
         const appUrl = process.env.APP_URL || 'http://localhost:5173';
@@ -53,7 +54,13 @@ const MercadoPagoService = {
                 },
                 ...expiracao,
                 notification_url: buildWebhookNotificationUrl(process.env.MP_WEBHOOK_URL),
-                back_urls: {
+                // retorno: caminho próprio de volta ao site (ex.: impulsionamento volta para a área
+                // do lojista com ?pagamento=sucesso); sem ele, as páginas de pagamento do cliente.
+                back_urls: retorno ? {
+                    success: `${appUrl}${retorno}?pagamento=sucesso`,
+                    failure: `${appUrl}${retorno}?pagamento=falha`,
+                    pending: `${appUrl}${retorno}?pagamento=pendente`
+                } : {
                     success: `${appUrl}/pagamento/sucesso`,
                     failure: `${appUrl}/pagamento/falha`,
                     pending: `${appUrl}/pagamento/pendente`
