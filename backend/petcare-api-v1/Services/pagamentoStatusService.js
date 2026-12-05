@@ -5,37 +5,8 @@ const MercadoPagoService = require('./mercadoPagoService');
 const MercadoPagoOAuthService = require('./mercadoPagoOAuthService');
 const EstornoService = require('./estornoService');
 const { registrarErroInterno } = require('../utils/erroInterno');
-
-/*
- * Converte os status do Mercado Pago
- * para os status aceitos pelo banco.
- */
-const STATUS_MERCADO_PAGO = {
-    approved: 'aprovado',
-    rejected: 'recusado',
-    cancelled: 'cancelado',
-    expired: 'expirado',
-    pending: 'pendente',
-    in_process: 'pendente',
-    in_mediation: 'pendente',
-    refunded: 'estornado'
-};
-
-/** Retorna o status interno equivalente, ou null quando o status não é mapeado. */
-function mapearStatusMercadoPago(statusMercadoPago) {
-    return Object.prototype.hasOwnProperty.call(STATUS_MERCADO_PAGO, statusMercadoPago)
-        ? STATUS_MERCADO_PAGO[statusMercadoPago]
-        : null;
-}
-
-/** Verifica se o valor pago confere com o esperado (tolerância de 1 centavo). */
-function valorConfere(valorPago, valorEsperado) {
-    return (
-        Number.isFinite(valorPago) &&
-        Number.isFinite(valorEsperado) &&
-        Math.abs(valorPago - valorEsperado) <= 0.01
-    );
-}
+const { mapearStatusMercadoPago, valorConfere } = require('../utils/statusPagamento');
+const ImpulsionamentoService = require('./impulsionamentoService');
 
 /**
  * Reflete o novo status do pagamento no pedido ou agendamento de origem.
@@ -232,6 +203,11 @@ async function processarNotificacaoPagamento({ paymentId, mpUserId }) {
     if (!pagamentoMercadoPago) {
         console.error('Mercado Pago não retornou o pagamento:', paymentId);
         return;
+    }
+
+    // Impulsionamento: cobrança da própria PetCare (conta da plataforma), não é venda de loja.
+    if (ImpulsionamentoService.ehReferenciaDeImpulsionamento(pagamentoMercadoPago.external_reference)) {
+        return ImpulsionamentoService.processarPagamento(pagamentoMercadoPago, { pagoNaContaDeLoja: Boolean(conta) });
     }
 
     const pagamentoInterno = await localizarPagamentoInterno(pagamentoMercadoPago.external_reference);

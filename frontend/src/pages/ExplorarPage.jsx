@@ -10,6 +10,8 @@ import { ServicosSection } from "@/components/sections/ServicosSection";
 import { useAuth } from "@/hooks/useAuth";
 import { useListaExplorar } from "@/hooks/useListaExplorar";
 import { useLocalizacao } from "@/hooks/useLocalizacao";
+import { useImpulsionados } from "@/hooks/useImpulsionados";
+import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
 import { FILTROS_EXPLORAR, TIPOS_EXPLORAR, filtrosDaUrl } from "@/utils/explorar";
 import { rotuloLocalizacao } from "@/utils/localizacao";
 
@@ -34,6 +36,19 @@ function Esqueleto({ tipo }) {
 }
 
 /** Páginas /lojas, /produtos e /servicos: busca, lista em cards e "carregar mais", no visual da nova home. */
+/** Topo da página Serviços: até 2 serviços impulsionados (o mais perto primeiro), com o selo "Patrocinado". */
+function Patrocinados() {
+  const impulsionados = useImpulsionados();
+  if (!impulsionados.length) return null;
+  return (
+    <section aria-label="Serviços patrocinados" className="mb-4 grid gap-3 lg:grid-cols-2">
+      {impulsionados.slice(0, 2).map((servico) => (
+        <BannerPatrocinado key={servico.id} servico={servico} />
+      ))}
+    </section>
+  );
+}
+
 export default function ExplorarPage({ tipo }) {
   const { usuario } = useAuth();
   const { localizacao } = useLocalizacao();
@@ -196,6 +211,7 @@ export default function ExplorarPage({ tipo }) {
             </div>
           )}
 
+          {lista.estado === "ok" && tipo === "servicos" && !termoUrl && !valorFiltro && <Patrocinados />}
           {lista.estado === "ok" && <Lista tipo={tipo} lista={lista} />}
         </div>
       </main>

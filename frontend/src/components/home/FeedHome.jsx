@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useId, useRef } from "react";
 import { Compass, MapPin, RotateCcw } from "lucide-react";
 import { useFeedHome } from "@/hooks/useFeedHome";
-import { chaveDoFeed, comecaMaisLonge } from "@/utils/feed";
+import { useImpulsionados } from "@/hooks/useImpulsionados";
+import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
+import { bannerDepoisDe, chaveDoFeed, comecaMaisLonge } from "@/utils/feed";
 import { ProdutoCardHome } from "./ProdutoCardHome";
 import { ServicoLinhaFeed } from "./ServicoLinhaFeed";
 
@@ -43,6 +45,7 @@ function ItemDoFeed({ item, logado }) {
 export function FeedHome({ logado }) {
   const tituloId = useId();
   const feed = useFeedHome();
+  const impulsionados = useImpulsionados();
   const fimRef = useAoChegarNoFim(feed.estado === "ok" && feed.temMais && !feed.falhouMais, feed.carregarMais);
 
   if (feed.estado === "vazio") return null;
@@ -76,16 +79,25 @@ export function FeedHome({ logado }) {
           {/* Produtos em grade, todos do mesmo tamanho; serviços em linha, na largura toda.
               grid-flow-row-dense: a linha do serviço não deixa buraco na grade de produtos. */}
           <ul className="grid grid-flow-row-dense grid-cols-2 items-start gap-3 sm:grid-cols-3 xl:grid-cols-4">
-            {feed.itens.map((item, indice) => (
-              <Fragment key={chaveDoFeed(item)}>
-                {comecaMaisLonge(feed.itens, indice) && (
-                  <li className="col-span-full mt-2 flex items-center gap-2 text-sm font-semibold text-pc-texto-suave">
-                    <MapPin size={16} aria-hidden="true" /> Mais longe de você
-                  </li>
-                )}
-                <ItemDoFeed item={item} logado={logado} />
-              </Fragment>
-            ))}
+            {feed.itens.map((item, indice) => {
+              // Serviço impulsionado (pago pela loja) a cada 10 itens, revezando.
+              const banner = bannerDepoisDe(indice, impulsionados);
+              return (
+                <Fragment key={chaveDoFeed(item)}>
+                  {comecaMaisLonge(feed.itens, indice) && (
+                    <li className="col-span-full mt-2 flex items-center gap-2 text-sm font-semibold text-pc-texto-suave">
+                      <MapPin size={16} aria-hidden="true" /> Mais longe de você
+                    </li>
+                  )}
+                  <ItemDoFeed item={item} logado={logado} />
+                  {banner && (
+                    <li className="col-span-full">
+                      <BannerPatrocinado servico={banner} />
+                    </li>
+                  )}
+                </Fragment>
+              );
+            })}
           </ul>
 
           <div ref={fimRef} className="flex min-h-[3rem] items-center justify-center py-4 text-sm text-pc-texto-suave" aria-live="polite">

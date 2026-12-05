@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleCheck, CircleMinus, CirclePause, Pencil, Power, Settings, Trash2 } from "lucide-react";
+import { CircleCheck, CircleMinus, CirclePause, Megaphone, Pencil, Power, Settings, Trash2 } from "lucide-react";
 import { formatarMoeda } from "@/utils/formatadores";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
@@ -20,8 +20,8 @@ function Selo({ tipo }) {
   );
 }
 
-/** Engrenagem com as ações do item (editar, ativar/desativar, excluir). Fecha com Esc ou clique fora. */
-function MenuAcoes({ item, aoEditar, aoAlternarAtivo, aoExcluir }) {
+/** Engrenagem com as ações do item (editar, impulsionar, ativar/desativar, excluir). Fecha com Esc ou clique fora. */
+function MenuAcoes({ item, aoEditar, aoImpulsionar, aoAlternarAtivo, aoExcluir }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef(null);
 
@@ -60,6 +60,11 @@ function MenuAcoes({ item, aoEditar, aoAlternarAtivo, aoExcluir }) {
           <button type="button" role="menuitem" onClick={acao(aoEditar)} className={`${ITEM} text-pc-texto`}>
             <Pencil size={16} aria-hidden="true" /> Editar
           </button>
+          {aoImpulsionar && (
+            <button type="button" role="menuitem" onClick={acao(aoImpulsionar)} className={`${ITEM} text-pc-texto`}>
+              <Megaphone size={16} aria-hidden="true" /> Impulsionar
+            </button>
+          )}
           <button type="button" role="menuitem" onClick={acao(aoAlternarAtivo)} className={`${ITEM} text-pc-texto`}>
             <Power size={16} aria-hidden="true" /> {Number(item.ativo) ? "Desativar" : "Ativar"}
           </button>
@@ -75,9 +80,9 @@ function MenuAcoes({ item, aoEditar, aoAlternarAtivo, aoExcluir }) {
 /**
  * Item do catálogo do lojista (produto ou serviço): imagem, nome, preço, detalhe
  * ("10 em estoque", "30 min"), selo e as ações da engrenagem. "preco" substitui o preço
- * simples (ex.: produto em promoção).
+ * simples (ex.: produto em promoção); "destaque" aparece ao lado do selo (ex.: impulsionado).
  */
-export function CartaoItemCatalogo({ item, imagem, preco, detalhe, selo, ...acoes }) {
+export function CartaoItemCatalogo({ item, imagem, preco, detalhe, selo, destaque, ...acoes }) {
   return (
     <article className="flex items-center gap-4 rounded-[22px] bg-white p-4 shadow-pc-card">
       {imagem}
@@ -85,8 +90,9 @@ export function CartaoItemCatalogo({ item, imagem, preco, detalhe, selo, ...acoe
         <h2 className="font-bold text-pc-texto [overflow-wrap:anywhere]">{item.nome}</h2>
         {preco ?? <p className="font-bold text-pc-verde-700">{formatarMoeda(item.preco)}</p>}
         <p className="text-sm text-pc-texto-suave">{detalhe}</p>
-        <div className="mt-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Selo tipo={selo} />
+          {destaque}
         </div>
       </div>
       <div className="self-start">

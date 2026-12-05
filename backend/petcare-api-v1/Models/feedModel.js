@@ -1,5 +1,6 @@
 const db = require("../db");
 const { camposPrecoSql, produtoNaVitrineSql } = require("../utils/vitrineProduto");
+const { distanciaKmSql } = require("../utils/distanciaSql");
 
 const { RAIO_PADRAO_KM, FAIXAS_FEED_KM } = require("../Config/geolocalizacaoConfig");
 
@@ -20,10 +21,8 @@ const FAIXA_DO_RAIO = FAIXAS_FEED_KM.findIndex((km) => km >= RAIO_PADRAO_KM);
 // Sem localização, ou loja sem coordenadas: depois de todas as faixas.
 const FAIXA_SEM_DISTANCIA = FAIXAS_FEED_KM.length + 1;
 
-// Haversine em km. LEAST evita ACOS(1.0000000002) = NULL quando o ponto é a própria loja.
-const DISTANCIA_SQL = `(6371 * ACOS(LEAST(1,
-    COS(RADIANS(?)) * COS(RADIANS(l.latitude)) * COS(RADIANS(l.longitude) - RADIANS(?))
-    + SIN(RADIANS(?)) * SIN(RADIANS(l.latitude)))))`;
+// Haversine em km (lat, lng, lat).
+const DISTANCIA_SQL = distanciaKmSql('l.');
 
 const FAIXA_SQL = `CASE WHEN lf.distancia IS NULL THEN ${FAIXA_SEM_DISTANCIA} ${FAIXAS_FEED_KM
     .map((km, i) => `WHEN lf.distancia <= ${Number(km)} THEN ${i}`)
