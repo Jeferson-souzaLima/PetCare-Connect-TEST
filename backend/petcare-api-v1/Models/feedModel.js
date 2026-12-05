@@ -1,6 +1,7 @@
 const db = require("../db");
 const { camposPrecoSql, produtoNaVitrineSql } = require("../utils/vitrineProduto");
 const { distanciaKmSql } = require("../utils/distanciaSql");
+const { entregaDisponivelSql } = require("../utils/entregaLoja");
 
 const { RAIO_PADRAO_KM, FAIXAS_FEED_KM } = require("../Config/geolocalizacaoConfig");
 
@@ -40,7 +41,7 @@ function montarConsulta(comLocalizacao) {
             WHERE s.ativo = 1
         ),
         lojas_feed AS (
-            SELECT l.id, l.nome_fantasia, l.imagem,
+            SELECT l.id, l.nome_fantasia, l.imagem, ${entregaDisponivelSql('l.')} AS entrega_ativa,
                 ${comLocalizacao ? DISTANCIA_SQL : "NULL"} AS distancia
             FROM lojas l
             WHERE l.ativo = 1
@@ -50,7 +51,7 @@ function montarConsulta(comLocalizacao) {
             FROM lojas_feed lf
         ),
         ordenados AS (
-            SELECT i.*, lf.nome_fantasia AS loja_nome, lf.imagem AS loja_imagem, lf.distancia, lf.faixa,
+            SELECT i.*, lf.nome_fantasia AS loja_nome, lf.imagem AS loja_imagem, lf.entrega_ativa AS loja_entrega_ativa, lf.distancia, lf.faixa,
                 ROW_NUMBER() OVER (
                     PARTITION BY i.loja_id, i.tipo
                     ORDER BY CRC32(CONCAT(?, ':', i.tipo, ':', i.id)), i.id
@@ -76,7 +77,7 @@ function montarConsulta(comLocalizacao) {
             FROM rodadas r
         )
         SELECT n.tipo, n.id, n.loja_id, n.nome, n.preco, n.preco_original, n.estoque, n.duracao_min,
-            n.loja_nome, n.loja_imagem, n.distancia, n.faixa, n.total,
+            n.loja_nome, n.loja_imagem, n.loja_entrega_ativa, n.distancia, n.faixa, n.total,
             CASE WHEN n.tipo = 'produto' THEN (
                 SELECT pi.caminho FROM produtoimagens pi
                 WHERE pi.produto_id = n.id
@@ -89,12 +90,19 @@ function montarConsulta(comLocalizacao) {
     `;
 }
 
-/** Linha do banco → item no formato dos cards da home (ProdutoCardHome e ServicoCard). */
+/**
+ * Linha do banco → item no formato dos cards da home (ProdutoCardHome e ServicoLinhaFeed).
+ * loja_entrega_ativa: a loja entrega de verdade (para o card de loja dos blocos do feed).
+ */
 function paraItemDoFeed(linha) {
     const distancia = linha.distancia === null || linha.distancia === undefined
         ? null
         : Math.round(Number(linha.distancia) * 10) / 10;
-    const comum = { tipo: linha.tipo, id: linha.id, loja_id: linha.loja_id, nome: linha.nome, preco: linha.preco, distancia, perto: Number(linha.faixa) <= FAIXA_DO_RAIO };
+    const comum = {
+        tipo: linha.tipo, id: linha.id, loja_id: linha.loja_id, nome: linha.nome, preco: linha.preco, distancia,
+        perto: Number(linha.faixa) <= FAIXA_DO_RAIO,
+        loja_entrega_ativa: Number(linha.loja_entrega_ativa) === 1
+    };
 
     if (linha.tipo === "produto") {
         return {

@@ -83,3 +83,17 @@ test('GET /feed responde 500 sem detalhes quando o banco falha', async (t) => {
     assert.equal(r.status, 500);
     assert.doesNotMatch(JSON.stringify(r.body), /SEGREDO/);
 });
+
+test('feed informa se a loja do item entrega (card de loja dos blocos do feed)', async (t) => {
+    const feedModel = require('../Models/feedModel');
+    const consultas = simularBanco(t, db, [[/WITH itens AS/, [
+        { ...LINHAS[0], loja_entrega_ativa: 1 },
+        { ...LINHAS[1], loja_entrega_ativa: 0 }
+    ]]]);
+    const resultado = await new Promise((resolve, reject) => feedModel.listar(
+        { coordenadas: null, semente: 20261205, pagina: 1, limite: 2 },
+        (erro, dados) => (erro ? reject(erro) : resolve(dados))
+    ));
+    assert.deepEqual(resultado.dados.map((item) => item.loja_entrega_ativa), [true, false]);
+    assert.match(consultas[0].sql, /entrega_ativa = 1 AND l\.latitude IS NOT NULL/);
+});
