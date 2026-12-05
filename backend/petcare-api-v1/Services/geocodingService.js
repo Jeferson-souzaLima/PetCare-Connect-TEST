@@ -9,7 +9,7 @@ const cepService = require("./cepService");
  * https://operations.osmfoundation.org/policies/nominatim/
  */
 const NOMINATIM = "https://nominatim.openstreetmap.org";
-const USER_AGENT = "PetCare Connect/1.0 (+https://mvp-beige-sigma.vercel.app)";
+const USER_AGENT = "PetCare Connect/1.0 (+https://www.petcareconnectapp.com.br)";
 const INTERVALO_MINIMO_MS = 1000;
 const VALIDADE_MEMORIA_MS = 24 * 60 * 60 * 1000;
 const MAXIMO_NA_MEMORIA = 500;

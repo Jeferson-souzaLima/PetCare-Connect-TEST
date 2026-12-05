@@ -44,5 +44,9 @@ test('CORS libera só as origens configuradas e não libera credenciais', async 
 
         const outra = await fetch(`${base}/teste`, { headers: { Origin: 'https://site-malicioso.test' } });
         assert.equal(outra.headers.get('access-control-allow-origin'), null);
+
+        // Endereço antigo do site: fora, a menos que esteja em CORS_ORIGIN.
+        const antigo = await fetch(`${base}/teste`, { headers: { Origin: 'https://mvp-beige-sigma.vercel.app' } });
+        assert.equal(antigo.headers.get('access-control-allow-origin'), null);
     });
 });
