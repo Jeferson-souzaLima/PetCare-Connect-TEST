@@ -1,22 +1,20 @@
 import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
 import { Link } from "react-router-dom";
-import { MapPin, Store, Truck } from "lucide-react";
+import { BadgeCheck, ChevronRight, MapPin } from "lucide-react";
 import { FavoriteButton } from "../ui/FavoriteButton";
 import { formatarDistancia } from "@/utils/formatarDistancia";
 
-/** "Entrega e retirada" quando a loja entrega de verdade (ativou e está no mapa); senão, só retirada. */
-function ModoDeRecebimento({ entregaAtiva }) {
+/** "Entrega e Retirada" quando a loja entrega de verdade (ativou e está no mapa); senão, só retirada. */
+function textoRecebimento(entregaAtiva) {
   if (entregaAtiva === undefined || entregaAtiva === null) return null;
-  const entrega = entregaAtiva === true || Number(entregaAtiva) === 1;
-  const Icone = entrega ? Truck : Store;
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icone size={13} aria-hidden="true" /> {entrega ? "Entrega e retirada" : "Retirada na loja"}
-    </span>
-  );
+  return entregaAtiva === true || Number(entregaAtiva) === 1 ? "Entrega e Retirada" : "Retirada na loja";
 }
 
-/** Card de loja: logo, nome, distância, como recebe o pedido e "Conhecer loja". */
+/**
+ * Card de loja (como no mockup): foto, nome com o selo de loja aprovada, distância, como recebe o
+ * pedido, "Parceira PetCare Connect", favoritar e "Conhecer loja". Só lojas aprovadas pela PetCare
+ * aparecem para o cliente, por isso o selo e a etiqueta valem para todas as lojas listadas.
+ */
 export function LojaCard({
   loja,
   className = "",
@@ -24,46 +22,51 @@ export function LojaCard({
 
   const imagemUrl = getMediaUrl(loja.imagem, IMAGEM_PADRAO_LOJA);
   const distancia = formatarDistancia(loja.distancia);
+  const recebimento = textoRecebimento(loja.entrega_ativa);
+  const detalhes = [distancia, recebimento].filter(Boolean).join(" • ");
 
   return (
-    <Link
-      to={`/lojas/${loja.id}`}
-      className={`relative flex w-full items-center gap-3 rounded-pc-card bg-white p-3 shadow-pc-card transition hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40 ${className}`}
-    >
-
-      <FavoriteButton
-        tipo="loja"
-        referenciaId={loja.id}
-        className="absolute top-2 right-2 z-10"
-      />
-
-      <img
-        src={imagemUrl}
-        alt=""
-        // Logos costumam ter o nome escrito: object-contain mostra o logo inteiro, sem cortar o texto.
-        className="h-20 w-20 shrink-0 rounded-xl bg-white object-contain p-1 ring-1 ring-black/5"
-        onError={(e) => {
-          // Troca uma vez só: se a imagem padrão também falhar, não entra em loop.
-          if (!e.currentTarget.src.endsWith(IMAGEM_PADRAO_LOJA)) e.currentTarget.src = IMAGEM_PADRAO_LOJA;
-        }}
-      />
-
-      {/* pr-9: o nome não passa por baixo do coração de favoritar */}
-      <div className="flex min-w-0 flex-1 flex-col pr-9">
-        <p className="line-clamp-2 font-bold leading-tight text-pc-texto">{loja.nome_fantasia}</p>
-
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-pc-texto-suave">
-          {distancia && (
-            <span className="inline-flex items-center gap-1 font-semibold text-pc-verde-700">
-              <MapPin size={13} aria-hidden="true" /> {distancia}
+    <article className={`relative flex w-full items-center gap-2.5 rounded-pc-card bg-white p-2.5 shadow-pc-card ${className}`}>
+      <Link
+        to={`/lojas/${loja.id}`}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40"
+      >
+        <img
+          src={imagemUrl}
+          alt=""
+          className="h-16 w-16 shrink-0 rounded-xl bg-pc-fundo object-cover"
+          onError={(e) => {
+            // Troca uma vez só: se a imagem padrão também falhar, não entra em loop.
+            if (!e.currentTarget.src.endsWith(IMAGEM_PADRAO_LOJA)) e.currentTarget.src = IMAGEM_PADRAO_LOJA;
+          }}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1">
+            <span className="line-clamp-2 text-sm font-bold leading-tight text-pc-texto">{loja.nome_fantasia}</span>
+            <BadgeCheck size={16} aria-label="Loja aprovada pela PetCare" className="shrink-0 fill-pc-verde-700 text-white" />
+          </span>
+          {detalhes && (
+            <span className="mt-0.5 flex items-center gap-1 text-[11px] text-pc-texto-suave">
+              <MapPin size={12} aria-hidden="true" className="shrink-0" />
+              <span className="truncate">{detalhes}</span>
             </span>
           )}
-          <ModoDeRecebimento entregaAtiva={loja.entrega_ativa} />
-        </p>
+          <span className="mt-1.5 inline-block max-w-full truncate whitespace-nowrap rounded-pc-pill bg-pc-verde-100 px-1.5 py-0.5 text-[10px] font-semibold text-pc-verde-700">
+            Parceira PetCare Connect
+          </span>
+        </span>
+      </Link>
 
-        <span className="mt-2 w-fit rounded-pc-pill bg-pc-verde-900 px-3 py-1.5 text-xs font-semibold text-white">Conhecer loja</span>
+      <FavoriteButton tipo="loja" referenciaId={loja.id} pequeno className="absolute left-1.5 top-1.5 z-10" />
+      <div className="shrink-0">
+        <Link
+          to={`/lojas/${loja.id}`}
+          className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-pc-pill bg-pc-verde-900 py-2 pl-2.5 pr-1.5 text-xs font-semibold text-white hover:bg-pc-verde-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40"
+        >
+          Conhecer loja <ChevronRight size={14} aria-hidden="true" />
+          <span className="sr-only"> {loja.nome_fantasia}</span>
+        </Link>
       </div>
-
-    </Link>
+    </article>
   );
 }

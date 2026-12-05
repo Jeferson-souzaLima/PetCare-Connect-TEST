@@ -1,9 +1,11 @@
 import { Heart } from "lucide-react";
 import { useFavorito } from "@/hooks/useFavorito";
 
+/** Coração de favoritar. pequeno: 32 px, para ir sobre fotos pequenas (cards em linha). */
 export function FavoriteButton({
     tipo,
     referenciaId,
+    pequeno = false,
     className = "",
 }) {
 
@@ -21,6 +23,8 @@ export function FavoriteButton({
         <button
             type="button"
             disabled={loading}
+            aria-label={favoritado ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            aria-pressed={favoritado}
             onClick={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -28,8 +32,7 @@ export function FavoriteButton({
                 await toggleFavorito();
             }}
             className={`
-                w-10
-                h-10
+                ${pequeno ? "h-8 w-8" : "h-10 w-10"}
                 rounded-full
                 bg-white/90
                 backdrop-blur-sm
@@ -46,7 +49,8 @@ export function FavoriteButton({
         >
 
             <Heart
-                size={22}
+                aria-hidden="true"
+                size={pequeno ? 17 : 22}
                 className={`
                     transition-all
                     duration-300

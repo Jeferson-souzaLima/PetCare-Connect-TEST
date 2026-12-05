@@ -16,6 +16,7 @@ export const FILTROS_EXPLORAR = {
       { valor: "", rotulo: "Destaques" },
       { valor: "preco_asc", rotulo: "Menor preço" },
       { valor: "preco_desc", rotulo: "Maior preço" },
+      { valor: "ofertas", rotulo: "Ofertas" },
     ],
   },
   servicos: {
@@ -47,7 +48,10 @@ export function filtrosDaUrl(tipo, searchParams) {
 /** Parâmetros da lista na API: texto buscado (2 letras ou mais) e o filtro. */
 export function parametrosDaLista({ termo, filtros }) {
   const q = termoValido(termo);
-  return { ...(q ? { q } : {}), ...filtros };
+  // "Ofertas" não é uma ordem na API: é o filtro de promoção (do maior desconto ao menor).
+  const { ordem, ...outros } = filtros ?? {};
+  const filtro = ordem === "ofertas" ? { promocao: "1" } : ordem ? { ordem } : {};
+  return { ...(q ? { q } : {}), ...outros, ...filtro };
 }
 
 /** De onde vem a lista: busca/filtro na API, lugares perto da localização escolhida ou lista geral. */

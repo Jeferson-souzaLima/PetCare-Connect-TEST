@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { Check, Package, ShoppingCart } from "lucide-react";
 import { useCarrinho } from "@/context/CarrinhoContext";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
-import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
+import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { SelosProduto } from "@/components/ui/SelosProduto";
 import { getMediaUrl } from "@/services/mediaUrl";
 import { VisualizacaoRapidaProduto } from "@/components/modals/visualizacao-produto/VisualizacaoRapidaProduto";
 import { useVisualizacaoRapida } from "@/hooks/useVisualizacaoRapida";
 import { formatarMoeda } from "@/utils/formatadores";
 import { avisoEstoqueBaixo, itemDoCarrinho } from "@/utils/produtoRapido";
+import { descontoPercentual } from "@/utils/precoProduto";
 
 /** Card de produto da vitrine. O coração aparece só para quem está logado. */
 export function ProdutoCardHome({ produto, logado }) {
@@ -34,8 +35,10 @@ export function ProdutoCardHome({ produto, logado }) {
 
   return (
     <article className="relative flex h-full flex-col rounded-pc-card bg-white p-3 shadow-pc-card">
+      {/* Como no mockup: Oferta/Mais vendido à esquerda, -N% à direita; o favorito desce para não cobrir o desconto. */}
       <SelosProduto produto={produto} className="absolute left-2 top-2 z-10" />
-      {logado && <FavoriteButton tipo="produto" referenciaId={produto.id} className="absolute right-2 top-2 z-10" />}
+      <SeloDesconto produto={produto} className="pointer-events-none absolute right-2 top-2 z-10" />
+      {logado && <FavoriteButton tipo="produto" referenciaId={produto.id} className={`absolute right-2 z-10 ${descontoPercentual(produto) ? "top-10" : "top-2"}`} />}
       <Link to={`/produtos/${produto.id}`} onClick={(evento) => rapida.aoClicarProduto(evento, produto.id)} className="flex flex-1 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
         <span className="flex h-28 items-center justify-center">
           {imagem && !imagemFalhou ? (

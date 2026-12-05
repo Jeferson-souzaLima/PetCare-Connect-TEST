@@ -119,23 +119,18 @@ export function HeroCarousel() {
         {slide?.tipo === "html" ? (
           <SlideHtml slide={slide} />
         ) : (
+          // Banner de imagem é só visual (sem clique).
           slide && (
-            <Link
-              to={slide.destino}
-              draggable={false}
-              className="block h-full w-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-pc-verde-700"
-            >
-              <picture>
-                <source media="(min-width: 640px)" srcSet={urlBanner(slide.arquivo.desktop)} />
-                <img
-                  src={urlBanner(slide.arquivo.mobile)}
-                  alt={slide.alt}
-                  draggable={false}
-                  className="block h-full w-full select-none object-cover"
-                  onError={() => registrarFalha(slide.id)}
-                />
-              </picture>
-            </Link>
+            <picture className="block h-full w-full">
+              <source media="(min-width: 640px)" srcSet={urlBanner(slide.arquivo.desktop)} />
+              <img
+                src={urlBanner(slide.arquivo.mobile)}
+                alt={slide.alt}
+                draggable={false}
+                className="block h-full w-full select-none object-cover"
+                onError={() => registrarFalha(slide.id)}
+              />
+            </picture>
           )
         )}
       </div>

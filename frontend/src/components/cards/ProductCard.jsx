@@ -67,7 +67,7 @@ export function ProductCard({
           ${className}
         `}
       >
-        <SelosProduto produto={produto} className="absolute left-3 top-3 z-20" />
+        <SelosProduto produto={produto} comDesconto className="absolute left-3 top-3 z-20" />
 
         {/* Favorito */}
         <FavoriteButton

@@ -39,3 +39,10 @@ test("TIPOS_EXPLORAR e FILTROS_EXPLORAR: as três páginas, cada uma com o seu f
   assert.deepEqual(Object.keys(FILTROS_EXPLORAR), ["lojas", "produtos", "servicos"]);
   assert.equal(FILTROS_EXPLORAR.servicos.parametro, "tipo");
 });
+
+test("ofertas: na página de produtos vira o filtro de promoção da API", () => {
+  const url = (texto) => new URLSearchParams(texto);
+  assert.deepEqual(filtrosDaUrl("produtos", url("ordem=ofertas")), { ordem: "ofertas" });
+  assert.deepEqual(parametrosDaLista({ termo: "", filtros: { ordem: "ofertas" } }), { promocao: "1" });
+  assert.deepEqual(parametrosDaLista({ termo: "ração", filtros: { ordem: "preco_asc" } }), { q: "ração", ordem: "preco_asc" });
+});
