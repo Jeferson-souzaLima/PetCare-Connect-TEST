@@ -1,5 +1,6 @@
 const { consultar } = require('../utils/transacao');
 const { registrarErroInterno } = require('../utils/erroInterno');
+const { STATUS_PEDIDO_VENDIDO } = require('../Config/statusVendas');
 
 /*
  * Selo "Mais vendido": o produto está entre os 3 mais vendidos da própria loja nos
@@ -11,7 +12,6 @@ const POSICOES_POR_LOJA = 3;
 const MINIMO_UNIDADES = 3;
 const DIAS = 30;
 const VALIDADE_MS = 15 * 60 * 1000;
-const STATUS_VENDIDO = ['pago', 'em_preparo', 'pronto_para_retirada', 'em_entrega', 'entregue'];
 
 let cache = { ids: new Set(), ate: 0 };
 let emAndamento = null;
@@ -30,7 +30,7 @@ async function carregar() {
             GROUP BY pe.loja_id, ip.item_id
         ) ranking
         WHERE posicao <= ? AND unidades >= ?`,
-        [STATUS_VENDIDO, POSICOES_POR_LOJA, MINIMO_UNIDADES]
+        [STATUS_PEDIDO_VENDIDO, POSICOES_POR_LOJA, MINIMO_UNIDADES]
     );
     return new Set(linhas.map((linha) => Number(linha.item_id)));
 }

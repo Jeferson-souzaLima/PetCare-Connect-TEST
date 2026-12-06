@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { buscarLojas } from "@/services/lojaService";
-import { buscarProdutos } from "@/services/produtoService";
 import { buscarServicos } from "@/services/servicoService";
 import { buscarConteudoPorLocalizacao } from "@/services/geolocalizacaoService";
 import { useLocalizacao } from "@/hooks/useLocalizacao";
 
 const POR_FAIXA = 12;
-const TIPOS = ["lojas", "produtos", "servicos"];
-const LISTA_GERAL = { lojas: buscarLojas, produtos: buscarProdutos, servicos: buscarServicos };
+const TIPOS = ["lojas", "servicos"];
+const LISTA_GERAL = { lojas: buscarLojas, servicos: buscarServicos };
 const FAIXA_CARREGANDO = { itens: [], estado: "carregando", perto: false };
 
 async function listaGeral(tipo) {
@@ -16,20 +15,20 @@ async function listaGeral(tipo) {
 }
 
 /**
- * Conteúdo das faixas da home (lojas, produtos e serviços). Com localização escolhida,
- * uma consulta traz os três tipos perto dela; o tipo sem nada perto (ou se a consulta falhar)
+ * Conteúdo das faixas comuns da home (lojas e serviços; os produtos estão nas vitrines). Com
+ * localização escolhida, uma consulta traz os tipos perto dela; o tipo sem nada perto (ou se a consulta falhar)
  * cai na lista geral. Cada faixa tem o seu estado: "carregando" | "ok" | "vazio" | "erro".
  */
 export function useConteudoHome() {
   const { localizacao } = useLocalizacao();
   const latitude = localizacao?.latitude ?? null;
   const longitude = localizacao?.longitude ?? null;
-  const [faixas, setFaixas] = useState({ lojas: FAIXA_CARREGANDO, produtos: FAIXA_CARREGANDO, servicos: FAIXA_CARREGANDO });
+  const [faixas, setFaixas] = useState({ lojas: FAIXA_CARREGANDO, servicos: FAIXA_CARREGANDO });
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
-    setFaixas({ lojas: FAIXA_CARREGANDO, produtos: FAIXA_CARREGANDO, servicos: FAIXA_CARREGANDO });
+    setFaixas({ lojas: FAIXA_CARREGANDO, servicos: FAIXA_CARREGANDO });
 
     async function carregar() {
       let perto = null;

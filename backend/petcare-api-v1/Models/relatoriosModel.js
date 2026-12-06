@@ -1,4 +1,5 @@
 const db = require('../db');
+const { STATUS_AGENDAMENTO_REALIZADO: STATUS_AGENDAMENTO_REALIZADO_LISTA } = require('../Config/statusVendas');
 
 const executar = (sql, valores) => new Promise((resolve, reject) => {
     db.query(sql, valores, (erro, resultados) => {
@@ -169,7 +170,8 @@ const VENDAS_APROVADAS_DA_LOJA = `
     WHERE pg.status = 'aprovado'
       AND (pe.id IS NOT NULL OR ag.id IS NOT NULL)`;
 
-const STATUS_AGENDAMENTO_REALIZADO = "('confirmado', 'em_atendimento', 'concluido')";
+// Lista fixa (Config/statusVendas), escrita direto no SQL: ('confirmado', 'em_atendimento', 'concluido').
+const STATUS_AGENDAMENTO_REALIZADO = `(${STATUS_AGENDAMENTO_REALIZADO_LISTA.map((status) => `'${status}'`).join(', ')})`;
 const LIMITE_PROXIMOS_AGENDAMENTOS = 3;
 
 /*
