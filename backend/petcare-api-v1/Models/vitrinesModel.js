@@ -1,5 +1,5 @@
 const { consultar } = require('../utils/transacao');
-const { camposPrecoSql, produtoNaVitrineSql } = require('../utils/vitrineProduto');
+const { camposPrecoSql, fotoPrincipalSql, produtoNaVitrineSql } = require('../utils/vitrineProduto');
 const { distanciaKmSql } = require('../utils/distanciaSql');
 const { STATUS_PEDIDO_VENDIDO, STATUS_AGENDAMENTO_REALIZADO } = require('../Config/statusVendas');
 
@@ -12,9 +12,6 @@ const { STATUS_PEDIDO_VENDIDO, STATUS_AGENDAMENTO_REALIZADO } = require('../Conf
  * - Mais agendados: só serviços com agendamentos realizados nos últimos 30 dias.
  * Tudo só com produto/serviço na vitrine e loja ativa.
  */
-const FOTO_PRINCIPAL_SQL = `(SELECT pi.caminho FROM produtoimagens pi
-    WHERE pi.produto_id = p.id ORDER BY pi.principal DESC, pi.id ASC LIMIT 1)`;
-
 // Ordem: primeiro os vendidos (do mais vendido ao menos); depois o rodízio entre as lojas
 // (rodada = posição do produto dentro da sua loja), as mais perto primeiro.
 function produtosVendidos({ dias, coordenadas, semente, limite, soComVendas }) {
@@ -34,7 +31,7 @@ function produtosVendidos({ dias, coordenadas, semente, limite, soComVendas }) {
             COALESCE(v.unidades, 0) AS unidades,
             ${distancia} AS distancia,
             ROW_NUMBER() OVER (PARTITION BY l.id ORDER BY COALESCE(v.unidades, 0) DESC, CRC32(CONCAT(?, ':', p.id)), p.id) AS rodada,
-            ${FOTO_PRINCIPAL_SQL} AS imagem
+            ${fotoPrincipalSql('p.')} AS imagem
         FROM produtos p
         INNER JOIN lojas l ON l.id = p.loja_id
         LEFT JOIN vendas v ON v.item_id = p.id

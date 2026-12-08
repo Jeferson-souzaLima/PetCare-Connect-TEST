@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chaveDoFeed, juntarFeed, montarBlocosDoFeed } from "./feed.js";
+import { chaveDoFeed, intercalar, juntarFeed, montarBlocosDoFeed } from "./feed.js";
 
 test("juntarFeed: produto e serviço com o mesmo id não se anulam; repetidos saem", () => {
   const atuais = [{ tipo: "produto", id: 1 }];
   const novos = [{ tipo: "servico", id: 1 }, { tipo: "produto", id: 1 }, { tipo: "produto", id: 2 }];
   assert.deepEqual(juntarFeed(atuais, novos).map(chaveDoFeed), ["produto-1", "servico-1", "produto-2"]);
   assert.deepEqual(juntarFeed(atuais, undefined), atuais);
+});
+
+test("intercalar: reveza as listas e completa com a que sobrar", () => {
+  assert.deepEqual(intercalar(["s1"], ["p1", "p2", "p3"]), ["s1", "p1", "p2", "p3"]);
+  assert.deepEqual(intercalar(["s1", "s2"], ["p1"]), ["s1", "p1", "s2"]);
+  assert.deepEqual(intercalar([], []), []);
 });
 
 test("montarBlocosDoFeed: carrossel de produtos, serviços e uma loja nova por bloco", () => {

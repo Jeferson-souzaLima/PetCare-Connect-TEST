@@ -3,24 +3,11 @@ const { marcarMaisVendidos } = require('../Services/maisVendidosService');
 const { coordenadasValidas } = require('../utils/coordenadas');
 const { agoraNoHorarioDasLojas } = require('../utils/dataLocal');
 const { responderErroInterno } = require('../utils/erroInterno');
+const { produtoParaCard } = require('../utils/vitrineProduto');
 
 const LIMITE = 12;
 
 const sementeDoDia = () => Number(agoraNoHorarioDasLojas().data.replace(/-/g, ''));
-const arredondar = (km) => (km === null || km === undefined ? null : Math.round(Number(km) * 10) / 10);
-
-/** Linha do banco → produto no formato dos cards da home (ProdutoCardHome). */
-const paraProduto = (linha) => ({
-    tipo: 'produto',
-    id: linha.id,
-    nome: linha.nome,
-    preco: linha.preco,
-    preco_original: linha.preco_original,
-    estoque: linha.estoque,
-    distancia: arredondar(linha.distancia),
-    imagens: linha.imagem ? [{ caminho: linha.imagem, principal: 1 }] : [],
-    loja: { id: linha.loja_id, nome: linha.loja_nome, logo: linha.loja_logo }
-});
 
 /** Localização opcional: { coordenadas } ou { erro } quando veio inválida. */
 function lerLocalizacao({ latitude, longitude }) {
@@ -36,7 +23,7 @@ exports.destaquesDaSemana = async (req, res) => {
     if (erro) return res.status(400).json({ mensagem: erro });
     try {
         const linhas = await vitrinesModel.destaquesDaSemana({ coordenadas, semente: sementeDoDia(), limite: LIMITE });
-        return res.json(await marcarMaisVendidos(linhas.map(paraProduto)));
+        return res.json(await marcarMaisVendidos(linhas.map(produtoParaCard)));
     } catch (falha) {
         return responderErroInterno(res, falha, 'vitrinesController.destaquesDaSemana');
     }
@@ -46,7 +33,7 @@ exports.destaquesDaSemana = async (req, res) => {
 exports.maisPedidos = async (req, res) => {
     try {
         const linhas = await vitrinesModel.maisPedidos({ semente: sementeDoDia(), limite: LIMITE });
-        return res.json(await marcarMaisVendidos(linhas.map(paraProduto)));
+        return res.json(await marcarMaisVendidos(linhas.map(produtoParaCard)));
     } catch (falha) {
         return responderErroInterno(res, falha, 'vitrinesController.maisPedidos');
     }

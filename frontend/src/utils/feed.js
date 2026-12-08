@@ -11,6 +11,11 @@ export function juntarFeed(atuais, novos) {
   return [...atuais, ...(novos ?? []).filter((item) => !vistos.has(chaveDoFeed(item)))];
 }
 
+/** Reveza duas listas (a1, b1, a2, b2...); quando uma acaba, segue com o resto da outra. */
+export function intercalar(a, b) {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
+}
+
 /** Quantos itens do rodízio formam um bloco do feed (carrossel + serviços + loja). */
 export const ITENS_POR_BLOCO = 10;
 

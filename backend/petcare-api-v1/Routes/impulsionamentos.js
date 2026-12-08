@@ -6,7 +6,7 @@ const impulsionamentosController = require('../Controllers/impulsionamentosContr
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
 
-// Pública: serviços impulsionados agora (banners "Patrocinado" no feed e em Serviços).
+// Pública: serviços ou produtos impulsionados agora (banners "Patrocinado" no feed, em Serviços e em Produtos).
 router.get('/vigentes', impulsionamentosController.listarVigentes);
 
 // Lojista: planos, compras da própria loja e nova compra.

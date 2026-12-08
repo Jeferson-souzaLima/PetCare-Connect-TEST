@@ -1,8 +1,9 @@
 const ImpulsionamentosModel = require('../Models/impulsionamentosModel');
-const { iniciarCompra } = require('../Services/impulsionamentoService');
+const { impulsionamentoAVenda, iniciarCompra } = require('../Services/impulsionamentoService');
 const { coordenadasValidas } = require('../utils/coordenadas');
 const { agoraNoHorarioDasLojas } = require('../utils/dataLocal');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
+const { arredondarKm, produtoParaCard } = require('../utils/vitrineProduto');
 
 const LIMITE_VIGENTES = 10;
 const SEMENTE_MAXIMA = 2147483647;
@@ -25,33 +26,37 @@ exports.listarPlanos = async (req, res) => {
     }
 };
 
-// GET /impulsionamentos/meus (lojista): compras e os serviços impulsionados agora.
+// GET /impulsionamentos/meus (lojista): se a venda está aberta, compras e os serviços e produtos impulsionados agora.
 exports.listarMeus = async (req, res) => {
     const lojaId = lojaDoToken(req, res);
     if (!lojaId) return undefined;
     try {
-        const [compras, servicos] = await Promise.all([
+        const [compras, itens] = await Promise.all([
             ImpulsionamentosModel.listarDaLoja(lojaId),
-            ImpulsionamentosModel.servicosVigentesDaLoja(lojaId)
+            ImpulsionamentosModel.itensImpulsionadosDaLoja(lojaId)
         ]);
         return res.json({
+            a_venda: impulsionamentoAVenda(),
             compras: compras.map((compra) => ({ ...compra, valor: Number(compra.valor) })),
-            servicos_impulsionados: servicos
+            servicos_impulsionados: itens.filter((i) => i.servico_id).map(({ servico_id, ate }) => ({ servico_id, ate })),
+            produtos_impulsionados: itens.filter((i) => i.produto_id).map(({ produto_id, ate }) => ({ produto_id, ate }))
         });
     } catch (erro) {
         return responderErroInterno(res, erro, 'impulsionamentosController.listarMeus');
     }
 };
 
-// POST /impulsionamentos (lojista) { servico_id, plano_id } → link de pagamento.
+// POST /impulsionamentos (lojista) { servico_id ou produto_id, plano_id } → link de pagamento.
 exports.comprar = async (req, res) => {
     const lojaId = lojaDoToken(req, res);
     if (!lojaId) return undefined;
+    const { servico_id: servicoId, produto_id: produtoId, plano_id: planoId } = req.body ?? {};
     try {
         const compra = await iniciarCompra({
             lojaId,
-            servicoId: Number(req.body?.servico_id),
-            planoId: Number(req.body?.plano_id)
+            servicoId: servicoId === undefined ? undefined : Number(servicoId),
+            produtoId: produtoId === undefined ? undefined : Number(produtoId),
+            planoId: Number(planoId)
         });
         return res.status(201).json({
             mensagem: 'Pagamento do impulsionamento iniciado.',
@@ -63,8 +68,21 @@ exports.comprar = async (req, res) => {
     }
 };
 
-// GET /impulsionamentos/vigentes?latitude=&longitude=&semente= (público): banners "Patrocinado".
+const servicoParaBanner = (servico) => ({
+    ...servico,
+    preco: Number(servico.preco),
+    distancia: arredondarKm(servico.distancia),
+    patrocinado: true
+});
+const produtoParaBanner = (produto) => ({ ...produtoParaCard(produto), descricao: produto.descricao, patrocinado: true });
+
+// GET /impulsionamentos/vigentes?tipo=servico|produto&latitude=&longitude=&semente= (público):
+// banners "Patrocinado". Sem tipo: serviços.
 exports.listarVigentes = async (req, res) => {
+    const tipo = req.query.tipo ?? 'servico';
+    if (tipo !== 'servico' && tipo !== 'produto') {
+        return res.status(400).json({ mensagem: 'Tipo inválido.' });
+    }
     const { latitude, longitude } = req.query;
     const semLocalizacao = (latitude === undefined || latitude === '') && (longitude === undefined || longitude === '');
     const coordenadas = semLocalizacao ? null : coordenadasValidas(latitude, longitude);
@@ -80,13 +98,11 @@ exports.listarVigentes = async (req, res) => {
     const semente = pedida ?? Number(agoraNoHorarioDasLojas().data.replace(/-/g, ''));
 
     try {
-        const servicos = await ImpulsionamentosModel.listarVigentes({ coordenadas, semente, limite: LIMITE_VIGENTES });
-        return res.json(servicos.map((servico) => ({
-            ...servico,
-            preco: Number(servico.preco),
-            distancia: servico.distancia === null ? null : Math.round(Number(servico.distancia) * 10) / 10,
-            patrocinado: true
-        })));
+        const filtros = { coordenadas, semente, limite: LIMITE_VIGENTES };
+        if (tipo === 'produto') {
+            return res.json((await ImpulsionamentosModel.listarProdutosVigentes(filtros)).map(produtoParaBanner));
+        }
+        return res.json((await ImpulsionamentosModel.listarServicosVigentes(filtros)).map(servicoParaBanner));
     } catch (erro) {
         return responderErroInterno(res, erro, 'impulsionamentosController.listarVigentes');
     }
