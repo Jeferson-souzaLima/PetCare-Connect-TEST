@@ -4,7 +4,8 @@ import { LojaCard } from "@/components/cards/LojaCard";
 import { useFeedHome } from "@/hooks/useFeedHome";
 import { useImpulsionados } from "@/hooks/useImpulsionados";
 import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
-import { montarBlocosDoFeed } from "@/utils/feed";
+import { BannerProdutoPatrocinado } from "@/components/cards/BannerProdutoPatrocinado";
+import { intercalar, montarBlocosDoFeed } from "@/utils/feed";
 import { FaixaHome } from "./FaixaHome";
 import { PainelSecaoHome } from "./PainelSecaoHome";
 import { ProdutoCardHome } from "./ProdutoCardHome";
@@ -44,7 +45,7 @@ function BlocoDoFeed({ bloco, banner }) {
           renderItem={(produto) => <ProdutoCardHome produto={produto} />}
         />
       )}
-      {banner && <BannerPatrocinado servico={banner} />}
+      {banner && (banner.tipo === "produto" ? <BannerProdutoPatrocinado produto={banner} /> : <BannerPatrocinado servico={banner} />)}
       {bloco.servicos.length > 0 && (
         <PainelSecaoHome titulo="Serviços para o seu pet" icone={Scissors}>
           <ul className="grid gap-2.5 lg:grid-cols-2">
@@ -65,12 +66,12 @@ function BlocoDoFeed({ bloco, banner }) {
  * Feed infinito abaixo das faixas da home: produtos e serviços em rodízio entre as lojas
  * (no máximo 1 item de cada loja por rodada; com localização, as mais perto primeiro),
  * organizado em blocos que se repetem (montarBlocosDoFeed). Cada patrocinado aparece uma vez,
- * um por bloco, na ordem da API (mais perto primeiro; sem localização, rodízio do dia), sem repetir.
+ * um por bloco, revezando serviço e produto, na ordem da API (mais perto primeiro; sem localização, rodízio do dia), sem repetir.
  */
 export function FeedHome() {
   const tituloId = useId();
   const feed = useFeedHome();
-  const impulsionados = useImpulsionados();
+  const impulsionados = intercalar(useImpulsionados("servico"), useImpulsionados("produto"));
   const fimRef = useAoChegarNoFim(feed.estado === "ok" && feed.temMais && !feed.falhouMais, feed.carregarMais);
 
   if (feed.estado === "vazio") return null;

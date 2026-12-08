@@ -5,13 +5,19 @@ import { formatarMoeda } from "@/utils/formatadores";
 
 const mensagemDoErro = (erro) => erro?.response?.data?.mensagem || "Não foi possível iniciar o pagamento. Tente novamente.";
 
+const TEXTOS = {
+  servico: { nome: "serviço", pagina: "Serviços" },
+  produto: { nome: "produto", pagina: "Produtos", aviso: "Se o estoque acabar, o anúncio some até você repor, e os dias continuam contando." },
+};
+
 /**
- * Compra do impulsionamento de um serviço: escolhe o plano e vai para o Mercado Pago
- * (pagamento na conta da PetCare). Depois de aprovado, o serviço aparece em banner
- * "Patrocinado" no feed da home e no topo da página Serviços.
+ * Compra do impulsionamento de um serviço ou produto (tipo): escolhe o plano e vai para o
+ * Mercado Pago (pagamento na conta da PetCare). Depois de aprovado, o item aparece em banner
+ * "Patrocinado" no feed da home e no topo da página Serviços ou Produtos.
  */
-export function ModalImpulsionar({ servico, impulsionadoAte, aoFechar }) {
+export function ModalImpulsionar({ tipo, item, impulsionadoAte, aoFechar }) {
   const tituloId = useId();
+  const textos = TEXTOS[tipo];
   const [planos, setPlanos] = useState(null);
   const [planoId, setPlanoId] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -46,7 +52,7 @@ export function ModalImpulsionar({ servico, impulsionadoAte, aoFechar }) {
     setEnviando(true);
     setErro("");
     try {
-      const { checkout_url: checkoutUrl } = await comprarImpulsionamento({ servicoId: servico.id, planoId });
+      const { checkout_url: checkoutUrl } = await comprarImpulsionamento({ tipo, itemId: item.id, planoId });
       window.location.href = checkoutUrl;
     } catch (falha) {
       setErro(mensagemDoErro(falha));
@@ -68,8 +74,8 @@ export function ModalImpulsionar({ servico, impulsionadoAte, aoFechar }) {
             <Megaphone aria-hidden="true" className="h-6 w-6 text-pc-verde-700" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id={tituloId} className="text-xl font-bold text-pc-verde-900">Impulsionar serviço</h2>
-            <p className="truncate text-sm text-pc-texto-suave">{servico.nome}</p>
+            <h2 id={tituloId} className="text-xl font-bold text-pc-verde-900">Impulsionar {textos.nome}</h2>
+            <p className="truncate text-sm text-pc-texto-suave">{item.nome}</p>
           </div>
           <button type="button" onClick={aoFechar} disabled={enviando} aria-label="Fechar" className="rounded-full p-2 text-pc-texto-suave hover:bg-pc-fundo">
             <X size={20} aria-hidden="true" />
@@ -77,12 +83,13 @@ export function ModalImpulsionar({ servico, impulsionadoAte, aoFechar }) {
         </div>
 
         <p className="mt-4 text-sm text-pc-texto">
-          Seu serviço aparece em destaque, com foto grande e o selo <strong>Patrocinado</strong>, no feed da página inicial e no topo da
-          página Serviços, primeiro para os clientes mais perto da sua loja.
+          Seu {textos.nome} aparece em destaque, com foto grande e o selo <strong>Patrocinado</strong>, no feed da página inicial e no topo da
+          página {textos.pagina}, primeiro para os clientes mais perto da sua loja.
         </p>
+        {textos.aviso && <p className="mt-2 text-sm text-pc-texto-suave">{textos.aviso}</p>}
         {impulsionadoAte && (
           <p className="mt-2 rounded-xl bg-pc-verde-100 p-3 text-sm text-pc-verde-900">
-            Este serviço já está impulsionado até {impulsionadoAte}. O novo período começa quando o atual acabar.
+            Este {textos.nome} já está impulsionado até {impulsionadoAte}. O novo período começa quando o atual acabar.
           </p>
         )}
 

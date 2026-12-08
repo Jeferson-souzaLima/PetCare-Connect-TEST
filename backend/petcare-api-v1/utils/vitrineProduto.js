@@ -29,4 +29,30 @@ function camposPrecoSql(prefixo = '') {
         + ` CASE WHEN ${promocaoVigenteSql(prefixo)} THEN ${prefixo}preco ELSE NULL END AS preco_original`;
 }
 
-module.exports = { produtoNaVitrineSql, promocaoVigenteSql, precoVigenteSql, camposPrecoSql };
+/** Subconsulta da foto do produto: a principal ou, sem ela, a primeira. */
+function fotoPrincipalSql(prefixo) {
+    return `(SELECT pi.caminho FROM produtoimagens pi
+    WHERE pi.produto_id = ${prefixo}id ORDER BY pi.principal DESC, pi.id ASC LIMIT 1)`;
+}
+
+/** Distância em km com uma casa; null quando não há localização. */
+const arredondarKm = (km) => (km === null || km === undefined ? null : Math.round(Number(km) * 10) / 10);
+
+/** Linha do banco → produto no formato dos cards da home (ProdutoCardHome). */
+function produtoParaCard(linha) {
+    return {
+        tipo: 'produto',
+        id: linha.id,
+        nome: linha.nome,
+        preco: linha.preco,
+        preco_original: linha.preco_original,
+        estoque: linha.estoque,
+        distancia: arredondarKm(linha.distancia),
+        imagens: linha.imagem ? [{ caminho: linha.imagem, principal: 1 }] : [],
+        loja: { id: linha.loja_id, nome: linha.loja_nome, logo: linha.loja_logo }
+    };
+}
+
+module.exports = {
+    produtoNaVitrineSql, promocaoVigenteSql, precoVigenteSql, camposPrecoSql, fotoPrincipalSql, arredondarKm, produtoParaCard
+};

@@ -5,10 +5,14 @@ import api from "@/services/api";
 import { contarPorSelo, dadosDaEdicao, FILTROS_PRODUTO, filtrarPorNome, filtrarPorSelo, seloDoItem, semEstoque } from "@/utils/catalogoLojista";
 import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
+import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
+import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CamposPromocao } from "@/components/lojista/catalogo/CamposPromocao";
 import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
+import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
+import { formatarData } from "@/utils/formatadores";
 import { FaTrash, FaImage } from "react-icons/fa";
 import { prepararImagens } from "@/utils/prepararImagem";
 
@@ -32,6 +36,9 @@ export default function ProdutosLojistaPage() {
   const [showModal, setShowModal] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [produtoEditando, setProdutoEditando] = useState(null);
+  // Impulsionamento: { [produto_id]: data de fim } e o produto com a compra aberta.
+  const { impulsionados, aVenda } = useMeusImpulsionamentos("produto");
+  const [produtoImpulsionando, setProdutoImpulsionando] = useState(null);
 
   const [form, setForm] = useState({
     nome: "",
@@ -248,6 +255,7 @@ export default function ProdutosLojistaPage() {
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
 
       <CabecalhoCatalogo titulo="Meus Produtos" subtitulo="Gerencie os produtos da sua loja." imagem="/midia/site/lojista/produtos.webp" />
+      <RetornoImpulsionamento />
       <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." />
 
       {produtos.length > 0 && (
@@ -283,7 +291,10 @@ export default function ProdutosLojistaPage() {
             preco={<PrecoCatalogo item={produto} />}
             detalhe={`${Number(produto.estoque) || 0} em estoque`}
             selo={seloDoItem(produto, ESTOQUE)}
+            destaque={<SeloImpulsionado ate={impulsionados[produto.id]} />}
             aoEditar={editarProduto}
+            aoImpulsionar={seloDoItem(produto, ESTOQUE) === "ativo" ? setProdutoImpulsionando : undefined}
+            impulsionarEmBreve={!aVenda}
             aoAlternarAtivo={toggleAtivo}
             aoExcluir={deletarProduto}
           />
@@ -291,6 +302,15 @@ export default function ProdutosLojistaPage() {
       </ListaCatalogo>
 
       <DicaCatalogo texto="Mantenha seus produtos sempre atualizados para oferecer a melhor experiência aos clientes." />
+
+      {produtoImpulsionando && (
+        <ModalImpulsionar
+          tipo="produto"
+          item={produtoImpulsionando}
+          impulsionadoAte={impulsionados[produtoImpulsionando.id] && formatarData(impulsionados[produtoImpulsionando.id])}
+          aoFechar={() => setProdutoImpulsionando(null)}
+        />
+      )}
 
       {/* MODAL */}
       {showModal && (

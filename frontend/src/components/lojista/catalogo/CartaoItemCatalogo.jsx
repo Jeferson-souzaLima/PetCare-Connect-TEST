@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleMinus, CirclePause, Megaphone, Pencil, Power, Settings, Trash2 } from "lucide-react";
+import { SeloEmBreve } from "@/components/lojista/ItemMenuLojista";
 import { formatarMoeda } from "@/utils/formatadores";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
@@ -20,8 +21,8 @@ function Selo({ tipo }) {
   );
 }
 
-/** Engrenagem com as ações do item (editar, impulsionar, ativar/desativar, excluir). Fecha com Esc ou clique fora. */
-function MenuAcoes({ item, aoEditar, aoImpulsionar, aoAlternarAtivo, aoExcluir }) {
+/** Engrenagem com as ações do item (editar, impulsionar, ativar/desativar, excluir). Fecha com Esc ou clique fora. impulsionarEmBreve: mostra "Impulsionar" desabilitado. */
+function MenuAcoes({ item, aoEditar, aoImpulsionar, impulsionarEmBreve, aoAlternarAtivo, aoExcluir }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef(null);
 
@@ -61,8 +62,15 @@ function MenuAcoes({ item, aoEditar, aoImpulsionar, aoAlternarAtivo, aoExcluir }
             <Pencil size={16} aria-hidden="true" /> Editar
           </button>
           {aoImpulsionar && (
-            <button type="button" role="menuitem" onClick={acao(aoImpulsionar)} className={`${ITEM} text-pc-texto`}>
-              <Megaphone size={16} aria-hidden="true" /> Impulsionar
+            <button
+              type="button"
+              role="menuitem"
+              disabled={impulsionarEmBreve}
+              onClick={acao(aoImpulsionar)}
+              className={`${ITEM} ${impulsionarEmBreve ? "pointer-events-none text-gray-400" : "text-pc-texto"}`}
+            >
+              <Megaphone size={16} aria-hidden="true" className="shrink-0" /> Impulsionar
+              {impulsionarEmBreve && <SeloEmBreve />}
             </button>
           )}
           <button type="button" role="menuitem" onClick={acao(aoAlternarAtivo)} className={`${ITEM} text-pc-texto`}>

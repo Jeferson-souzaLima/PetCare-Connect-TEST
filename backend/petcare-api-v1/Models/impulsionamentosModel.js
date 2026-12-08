@@ -1,9 +1,10 @@
 const { consultar, transacao } = require('../utils/transacao');
 const { distanciaKmSql } = require('../utils/distanciaSql');
+const { camposPrecoSql, fotoPrincipalSql, produtoNaVitrineSql } = require('../utils/vitrineProduto');
 
 /*
- * Impulsionamento de serviços (migração 20261205). Um impulsionamento está vigente
- * quando foi pago e agora está entre inicio e fim.
+ * Impulsionamento de serviços (migração 20261205) e de produtos (20261207): cada compra é de
+ * um serviço ou de um produto. Está vigente quando foi pago e agora está entre inicio e fim.
  */
 const VIGENTE_SQL = "i.status = 'pago' AND NOW() >= i.inicio AND NOW() < i.fim";
 
@@ -20,6 +21,17 @@ exports.buscarPlano = async (planoId) => {
     return plano || null;
 };
 
+/** O produto, só se for da loja informada (ownership), com a situação da loja. */
+exports.buscarProdutoDaLoja = async (produtoId, lojaId) => {
+    const [produto] = await consultar(
+        `SELECT p.id, p.nome, p.ativo, p.estoque, l.ativo AS loja_ativa
+         FROM produtos p INNER JOIN lojas l ON l.id = p.loja_id
+         WHERE p.id = ? AND p.loja_id = ?`,
+        [produtoId, lojaId]
+    );
+    return produto || null;
+};
+
 /** O serviço, só se for da loja informada (ownership), com a situação da loja. */
 exports.buscarServicoDaLoja = async (servicoId, lojaId) => {
     const [servico] = await consultar(
@@ -31,40 +43,41 @@ exports.buscarServicoDaLoja = async (servicoId, lojaId) => {
     return servico || null;
 };
 
-/** Registra a compra aguardando pagamento; dias e valor vêm do plano (preço de hoje). */
-exports.criar = async ({ lojaId, servicoId, plano }) => {
+/** Registra a compra (de um serviço ou de um produto) aguardando pagamento; dias e valor vêm do plano (preço de hoje). */
+exports.criar = async ({ lojaId, servicoId = null, produtoId = null, plano }) => {
     const resultado = await consultar(
-        `INSERT INTO impulsionamentos (loja_id, servico_id, plano_id, dias, valor)
-         VALUES (?, ?, ?, ?, ?)`,
-        [lojaId, servicoId, plano.id, plano.dias, plano.preco]
+        `INSERT INTO impulsionamentos (loja_id, servico_id, produto_id, plano_id, dias, valor)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [lojaId, servicoId, produtoId, plano.id, plano.dias, plano.preco]
     );
     return resultado.insertId;
 };
 
 exports.buscarPorId = async (id) => {
     const [impulsionamento] = await consultar(
-        'SELECT id, loja_id, servico_id, dias, valor, status, inicio, fim FROM impulsionamentos WHERE id = ?',
+        'SELECT id, loja_id, servico_id, produto_id, dias, valor, status, inicio, fim FROM impulsionamentos WHERE id = ?',
         [id]
     );
     return impulsionamento || null;
 };
 
 /*
- * Pagamento aprovado: começa agora ou, se o serviço já está impulsionado, quando o
+ * Pagamento aprovado: começa agora ou, se o item já está impulsionado, quando o
  * período atual acabar (as compras se somam). Só sai de "aguardando_pagamento" ou
  * "recusado" (aviso repetido não estende de novo). Retorna true se ativou.
  */
 exports.ativar = (id, gatewayPaymentId) => transacao(async () => {
     const [atual] = await consultar(
-        "SELECT id, servico_id, dias FROM impulsionamentos WHERE id = ? AND status IN ('aguardando_pagamento', 'recusado') FOR UPDATE",
+        "SELECT id, servico_id, produto_id, dias FROM impulsionamentos WHERE id = ? AND status IN ('aguardando_pagamento', 'recusado') FOR UPDATE",
         [id]
     );
     if (!atual) return false;
 
+    const [coluna, itemId] = atual.produto_id ? ['produto_id', atual.produto_id] : ['servico_id', atual.servico_id];
     const [{ fim_atual: fimAtual }] = await consultar(
         `SELECT MAX(fim) AS fim_atual FROM impulsionamentos
-         WHERE servico_id = ? AND status = 'pago' AND fim > NOW() FOR UPDATE`,
-        [atual.servico_id]
+         WHERE ${coluna} = ? AND status = 'pago' AND fim > NOW() FOR UPDATE`,
+        [itemId]
     );
     await consultar(
         `UPDATE impulsionamentos
@@ -94,7 +107,7 @@ exports.marcarEstornado = (id) => consultar(
  * atual acabar) | "encerrado" | "aguardando_pagamento" | "recusado" | "estornado".
  */
 exports.listarDaLoja = (lojaId) => consultar(
-    `SELECT i.id, i.servico_id, s.nome AS servico_nome, i.dias, i.valor, i.status,
+    `SELECT i.id, i.servico_id, s.nome AS servico_nome, i.produto_id, p.nome AS produto_nome, i.dias, i.valor, i.status,
         DATE_FORMAT(i.inicio, '%Y-%m-%dT%H:%i:%s') AS inicio,
         DATE_FORMAT(i.fim, '%Y-%m-%dT%H:%i:%s') AS fim,
         DATE_FORMAT(i.created_at, '%Y-%m-%dT%H:%i:%s') AS criado_em,
@@ -105,7 +118,8 @@ exports.listarDaLoja = (lojaId) => consultar(
             ELSE 'encerrado'
         END AS situacao
      FROM impulsionamentos i
-     INNER JOIN servicos s ON s.id = i.servico_id
+     LEFT JOIN servicos s ON s.id = i.servico_id
+     LEFT JOIN produtos p ON p.id = i.produto_id
      WHERE i.loja_id = ?
      ORDER BY i.id DESC
      LIMIT 50`,
@@ -116,7 +130,7 @@ exports.listarDaLoja = (lojaId) => consultar(
  * Serviços impulsionados agora (ativos, de lojas ativas), um por serviço. Com localização,
  * os mais perto primeiro; sem ela (ou loja sem coordenadas), em rodízio pela semente do dia.
  */
-exports.listarVigentes = ({ coordenadas, semente, limite }) => {
+exports.listarServicosVigentes = ({ coordenadas, semente, limite }) => {
     const distancia = coordenadas ? distanciaKmSql('l.') : 'NULL';
     return consultar(
         `SELECT s.id, s.nome, s.descricao, s.preco, s.duracao_min, s.loja_id,
@@ -134,14 +148,29 @@ exports.listarVigentes = ({ coordenadas, semente, limite }) => {
     );
 };
 
-/** Ids dos serviços da loja que estão impulsionados agora (selo na lista do lojista). */
-exports.servicosVigentesDaLoja = async (lojaId) => {
-    const linhas = await consultar(
-        `SELECT i.servico_id, DATE_FORMAT(MAX(i.fim), '%Y-%m-%dT%H:%i:%s') AS ate
-         FROM impulsionamentos i
-         WHERE i.loja_id = ? AND i.status = 'pago' AND i.fim > NOW()
-         GROUP BY i.servico_id`,
-        [lojaId]
+/** Produtos impulsionados agora (na vitrine, de lojas ativas), na mesma ordem dos serviços. */
+exports.listarProdutosVigentes = ({ coordenadas, semente, limite }) => {
+    const distancia = coordenadas ? distanciaKmSql('l.') : 'NULL';
+    return consultar(
+        `SELECT p.id, p.nome, p.descricao, ${camposPrecoSql('p.')}, p.estoque,
+            l.id AS loja_id, l.nome_fantasia AS loja_nome, l.imagem AS loja_logo,
+            ${distancia} AS distancia,
+            ${fotoPrincipalSql('p.')} AS imagem
+         FROM produtos p
+         INNER JOIN lojas l ON l.id = p.loja_id
+         WHERE EXISTS (SELECT 1 FROM impulsionamentos i WHERE i.produto_id = p.id AND ${VIGENTE_SQL})
+           AND ${produtoNaVitrineSql('p.')} AND l.ativo = 1
+         ORDER BY (distancia IS NULL), distancia, CRC32(CONCAT(?, ':', p.id)), p.id
+         LIMIT ?`,
+        [...(coordenadas ? [coordenadas.lat, coordenadas.lng, coordenadas.lat] : []), semente, limite]
     );
-    return linhas;
 };
+
+/** Itens da loja com impulsionamento pago que ainda não acabou: { servico_id, produto_id, ate } (selo na lista do lojista). */
+exports.itensImpulsionadosDaLoja = (lojaId) => consultar(
+    `SELECT i.servico_id, i.produto_id, DATE_FORMAT(MAX(i.fim), '%Y-%m-%dT%H:%i:%s') AS ate
+     FROM impulsionamentos i
+     WHERE i.loja_id = ? AND i.status = 'pago' AND i.fim > NOW()
+     GROUP BY i.servico_id, i.produto_id`,
+    [lojaId]
+);

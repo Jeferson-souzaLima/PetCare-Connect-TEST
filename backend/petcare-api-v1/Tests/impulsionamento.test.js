@@ -11,13 +11,19 @@ const ImpulsionamentosModel = require('../Models/impulsionamentosModel');
 const impulsionamento = require('../Services/impulsionamentoService');
 const { processarNotificacaoPagamento } = require('../Services/pagamentoStatusService');
 
+test.beforeEach(() => { process.env.IMPULSIONAMENTO_A_VENDA = 'true'; });
+test.after(() => { delete process.env.IMPULSIONAMENTO_A_VENDA; });
+
 const silenciar = (t) => { for (const metodo of ['log', 'warn', 'error']) t.mock.method(console, metodo, () => {}); };
 const PLANO = { id: 1, nome: '7 dias', dias: 7, preco: '19.90' };
 
-function bancoDaCompra(t, { servico = { id: 5, nome: 'Banho', ativo: 1, loja_ativa: 1 } } = {}) {
+const PRODUTO = { id: 8, nome: 'Ração', ativo: 1, estoque: 4, loja_ativa: 1 };
+
+function bancoDaCompra(t, { servico = { id: 5, nome: 'Banho', ativo: 1, loja_ativa: 1 }, produto = PRODUTO } = {}) {
     return simularBanco(t, db, [
         [/FROM planos_impulsionamento WHERE id = \?/, (v) => (Number(v[0]) === 1 ? [PLANO] : [])],
         [/FROM servicos s INNER JOIN lojas l/, (v) => (servico && Number(v[0]) === servico.id && v[1] === USUARIOS.lojista.loja_id ? [servico] : [])],
+        [/FROM produtos p INNER JOIN lojas l/, (v) => (produto && Number(v[0]) === produto.id && v[1] === USUARIOS.lojista.loja_id ? [produto] : [])],
         [/^\s*INSERT INTO impulsionamentos/, { insertId: 31 }],
         [/UPDATE impulsionamentos SET status = 'recusado'/, { affectedRows: 1 }]
     ]);
@@ -53,7 +59,64 @@ test('compra: cobrança na conta da PetCare (sem token de loja e sem comissão),
     assert.equal(preferencia.retorno, '/lojista/servicos');
 
     const insert = consultas.find((c) => /^INSERT INTO impulsionamentos/.test(c.sql));
-    assert.deepEqual(insert.values, [USUARIOS.lojista.loja_id, 5, 1, 7, '19.90']);
+    assert.deepEqual(insert.values, [USUARIOS.lojista.loja_id, 5, null, 1, 7, '19.90']);
+});
+
+test('venda fechada ("Em breve"): sem a variável ligada, a API recusa a compra e não cobra', async (t) => {
+    for (const valor of [undefined, 'false', '']) {
+        t.mock.restoreAll();
+        if (valor === undefined) delete process.env.IMPULSIONAMENTO_A_VENDA;
+        else process.env.IMPULSIONAMENTO_A_VENDA = valor;
+        const consultas = bancoDaCompra(t);
+        const cobranca = t.mock.method(MercadoPagoService, 'criarPreferencia', async () => ({}));
+        await comServidor('/impulsionamentos', impulsionamentosRoutes, async (base) => {
+            for (const item of [{ servico_id: 5 }, { produto_id: 8 }]) {
+                const r = await pedir(base, 'POST', '/impulsionamentos', USUARIOS.lojista, { ...item, plano_id: 1 });
+                assert.equal(r.status, 403);
+                assert.match(r.body.mensagem, /em breve/);
+            }
+        });
+        assert.equal(cobranca.mock.callCount(), 0);
+        assert.ok(!consultas.some((c) => /^INSERT/.test(c.sql)));
+    }
+});
+
+test('compra de produto: mesma cobrança, gravada no produto, e volta para Produtos', async (t) => {
+    const consultas = bancoDaCompra(t);
+    let preferencia;
+    t.mock.method(MercadoPagoService, 'criarPreferencia', async (dados) => {
+        preferencia = dados;
+        return { id: 'pref-1', init_point: 'https://mp.test/checkout' };
+    });
+    await comServidor('/impulsionamentos', impulsionamentosRoutes, async (base) => {
+        assert.equal((await pedir(base, 'POST', '/impulsionamentos', USUARIOS.lojista, { produto_id: 8, plano_id: 1 })).status, 201);
+    });
+    assert.equal(preferencia.accessToken, undefined, 'conta da plataforma');
+    assert.equal(preferencia.itens[0].title, 'Impulsionamento 7 dias: Ração');
+    assert.equal(preferencia.retorno, '/lojista/produtos');
+    const insert = consultas.find((c) => /^INSERT INTO impulsionamentos/.test(c.sql));
+    assert.deepEqual(insert.values, [USUARIOS.lojista.loja_id, null, 8, 1, 7, '19.90']);
+});
+
+test('compra de produto: de outra loja, inativo, sem estoque, loja não aprovada e corpo inválido não cobram', async (t) => {
+    const casos = [
+        [null, { produto_id: 8, plano_id: 1 }, 404],
+        [{ ...PRODUTO, ativo: 0 }, { produto_id: 8, plano_id: 1 }, 400],
+        [{ ...PRODUTO, estoque: 0 }, { produto_id: 8, plano_id: 1 }, 400],
+        [{ ...PRODUTO, loja_ativa: 0 }, { produto_id: 8, plano_id: 1 }, 400],
+        [PRODUTO, { produto_id: 8, servico_id: 5, plano_id: 1 }, 400],
+        [PRODUTO, { plano_id: 1 }, 400],
+        [PRODUTO, { produto_id: 'abc', plano_id: 1 }, 400]
+    ];
+    for (const [produto, corpo, status] of casos) {
+        t.mock.restoreAll();
+        const consultas = bancoDaCompra(t, { produto });
+        t.mock.method(MercadoPagoService, 'criarPreferencia', async () => { throw new Error('não deveria cobrar'); });
+        await comServidor('/impulsionamentos', impulsionamentosRoutes, async (base) => {
+            assert.equal((await pedir(base, 'POST', '/impulsionamentos', USUARIOS.lojista, corpo)).status, status, JSON.stringify([produto, corpo]));
+        });
+        assert.ok(!consultas.some((c) => /^INSERT/.test(c.sql)));
+    }
 });
 
 test('compra: serviço de outra loja, serviço inativo, plano inexistente e loja não aprovada', async (t) => {
@@ -100,6 +163,29 @@ test('ativação: começa agora ou quando o período atual acabar; aviso repetid
     assert.match(update.sql, /\+ INTERVAL dias DAY/);
     assert.deepEqual(update.values, ['999', '2026-12-20 10:00:00', '2026-12-20 10:00:00', 31]);
     assert.ok(consultas.some((c) => c.sql === 'BEGIN') && consultas.some((c) => c.sql === 'COMMIT'));
+});
+
+test('ativação de produto soma com o período do mesmo produto', async (t) => {
+    const consultas = simularBanco(t, db, [
+        [/WHERE id = \? AND status IN/, [{ id: 40, servico_id: null, produto_id: 8, dias: 7 }]],
+        [/SELECT MAX\(fim\) AS fim_atual/, [{ fim_atual: null }]],
+        [/^\s*UPDATE impulsionamentos\s+SET status = 'pago'/, { affectedRows: 1 }]
+    ]);
+    assert.equal(await ImpulsionamentosModel.ativar(40, 1), true);
+    const soma = consultas.find((c) => /MAX\(fim\)/.test(c.sql));
+    assert.match(soma.sql, /WHERE produto_id = \?/);
+    assert.deepEqual(soma.values, [8]);
+});
+
+test('meus: separa serviços e produtos impulsionados', async (t) => {
+    simularBanco(t, db, [
+        [/GROUP BY i\.servico_id, i\.produto_id/, [{ servico_id: 5, produto_id: null, ate: 'A' }, { servico_id: null, produto_id: 8, ate: 'B' }]],
+        [/LEFT JOIN produtos p ON p\.id = i\.produto_id/, []]
+    ]);
+    await comServidor('/impulsionamentos', impulsionamentosRoutes, async (base) => {
+        const { body } = await pedir(base, 'GET', '/impulsionamentos/meus', USUARIOS.lojista);
+        assert.deepEqual(body, { a_venda: true, compras: [], servicos_impulsionados: [{ servico_id: 5, ate: 'A' }], produtos_impulsionados: [{ produto_id: 8, ate: 'B' }] });
+    });
 });
 
 test('webhook: impulsionamento pago na conta da PetCare com o valor certo é ativado', async (t) => {
@@ -160,6 +246,23 @@ test('vigentes: com localização, mais perto primeiro; só pago, dentro do per�
     assert.match(consulta.sql, /i\.status = 'pago' AND NOW\(\) >= i\.inicio AND NOW\(\) < i\.fim AND s\.ativo = 1 AND l\.ativo = 1/);
     assert.match(consulta.sql, /ORDER BY \(distancia IS NULL\), distancia/);
     assert.deepEqual(consulta.values, [-23.5, -46.6, -23.5, 20261205, 10]);
+});
+
+test('vigentes de produtos: só com estoque e loja ativa, com o preço de hoje; tipo inválido é recusado', async (t) => {
+    const consultas = simularBanco(t, db, [[/FROM impulsionamentos i/, [
+        { id: 8, nome: 'Ração', descricao: 'Boa', preco: '50.00', preco_original: '69.70', estoque: 4, loja_id: 9, loja_nome: 'Pet', loja_logo: null, distancia: null, imagem: 'r.webp' }
+    ]]]);
+    await comServidor('/impulsionamentos', impulsionamentosRoutes, async (base) => {
+        const r = await pedir(base, 'GET', '/impulsionamentos/vigentes?tipo=produto');
+        assert.equal(r.status, 200);
+        assert.deepEqual(r.body[0], {
+            tipo: 'produto', id: 8, nome: 'Ração', descricao: 'Boa', preco: '50.00', preco_original: '69.70', estoque: 4, distancia: null,
+            imagens: [{ caminho: 'r.webp', principal: 1 }], loja: { id: 9, nome: 'Pet', logo: null }, patrocinado: true
+        });
+        assert.equal((await pedir(base, 'GET', '/impulsionamentos/vigentes?tipo=loja')).status, 400);
+    });
+    assert.match(consultas[0].sql, /i\.produto_id = p\.id AND i\.status = 'pago'/);
+    assert.match(consultas[0].sql, /p\.ativo = 1 AND p\.estoque > 0\) AND l\.ativo = 1/);
 });
 
 test('referência de impulsionamento', () => {

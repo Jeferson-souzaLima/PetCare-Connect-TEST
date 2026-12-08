@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Megaphone } from "lucide-react";
 import api from "@/services/api";
-import { listarMeusImpulsionamentos } from "@/services/impulsionamentoService";
+import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
 import { formatarData } from "@/utils/formatadores";
 import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
 import { imagemPadraoServico } from "@/utils/servicos";
 import { CAMPO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
+import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { useAuth } from "../../hooks/useAuth";
 
@@ -26,22 +25,6 @@ function ImagemServico({ nome }) {
   );
 }
 
-// Volta do Mercado Pago depois de pagar o impulsionamento (?pagamento=...).
-const RETORNO_PAGAMENTO = {
-  sucesso: { classe: "bg-pc-verde-100 text-pc-verde-900", texto: "Pagamento recebido! O destaque começa assim que o Mercado Pago confirmar, normalmente em instantes." },
-  pendente: { classe: "bg-amber-50 text-amber-900", texto: "Pagamento em análise. O destaque começa quando o Mercado Pago aprovar." },
-  falha: { classe: "bg-red-50 text-red-800", texto: "O pagamento não foi concluído. Você pode tentar de novo pela engrenagem do serviço." },
-};
-
-/** Selo do serviço impulsionado agora (ou já comprado para começar depois). */
-function SeloImpulsionado({ ate }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-pc-pill bg-pc-lima px-2.5 py-0.5 text-xs font-semibold text-pc-verde-900">
-      <Megaphone size={12} aria-hidden="true" /> Impulsionado até {formatarData(ate)}
-    </span>
-  );
-}
-
 export default function ServicosLojistaPage() {
   const { usuario } = useAuth();
   const [busca, setBusca] = useState("");
@@ -52,10 +35,8 @@ export default function ServicosLojistaPage() {
   const [salvando, setSalvando] = useState(false);
   const [servicoEditando, setServicoEditando] = useState(null);
   // Impulsionamento: { [servico_id]: data de fim } e o serviço com a compra aberta.
-  const [impulsionados, setImpulsionados] = useState({});
+  const { impulsionados, aVenda } = useMeusImpulsionamentos("servico");
   const [servicoImpulsionando, setServicoImpulsionando] = useState(null);
-  const [parametros, setParametros] = useSearchParams();
-  const retorno = RETORNO_PAGAMENTO[parametros.get("pagamento")];
 
   const [form, setForm] = useState({
     nome: "",
@@ -81,9 +62,6 @@ export default function ServicosLojistaPage() {
 
   useEffect(() => {
     carregarServicos();
-    listarMeusImpulsionamentos()
-      .then((dados) => setImpulsionados(Object.fromEntries((dados?.servicos_impulsionados ?? []).map((s) => [s.servico_id, s.ate]))))
-      .catch((erro) => console.error("Erro ao carregar impulsionamentos:", erro?.response?.status ?? erro?.message));
   }, []);
 
   // ===============================
@@ -170,14 +148,7 @@ export default function ServicosLojistaPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
       <CabecalhoCatalogo titulo="Meus Serviços" subtitulo="Gerencie os serviços da sua loja." imagem={ILUSTRACAO_SERVICOS} />
-      {retorno && (
-        <p role="status" className={`flex items-start justify-between gap-3 rounded-xl p-3 text-sm ${retorno.classe}`}>
-          {retorno.texto}
-          <button type="button" onClick={() => setParametros({}, { replace: true })} className="shrink-0 font-semibold underline">
-            Ok
-          </button>
-        </p>
-      )}
+      <RetornoImpulsionamento />
       <BarraCatalogo rotuloNovo="Novo Serviço" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar serviço..." />
 
       <ListaCatalogo rotulo="Serviços" carregando={loading} total={servicos.length} itens={servicosVisiveis} busca={busca} vazio="Nenhum serviço cadastrado.">
@@ -188,9 +159,10 @@ export default function ServicosLojistaPage() {
             imagem={<ImagemServico nome={servico.nome} />}
             detalhe={`${servico.duracao_min} min`}
             selo={seloDoItem(servico)}
-            destaque={impulsionados[servico.id] && <SeloImpulsionado ate={impulsionados[servico.id]} />}
+            destaque={<SeloImpulsionado ate={impulsionados[servico.id]} />}
             aoEditar={editarServico}
             aoImpulsionar={Number(servico.ativo) ? setServicoImpulsionando : undefined}
+            impulsionarEmBreve={!aVenda}
             aoAlternarAtivo={toggleAtivo}
             aoExcluir={deletarServico}
           />
@@ -201,7 +173,8 @@ export default function ServicosLojistaPage() {
 
       {servicoImpulsionando && (
         <ModalImpulsionar
-          servico={servicoImpulsionando}
+          tipo="servico"
+          item={servicoImpulsionando}
           impulsionadoAte={impulsionados[servicoImpulsionando.id] && formatarData(impulsionados[servicoImpulsionando.id])}
           aoFechar={() => setServicoImpulsionando(null)}
         />

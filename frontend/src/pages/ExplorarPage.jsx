@@ -12,6 +12,7 @@ import { useListaExplorar } from "@/hooks/useListaExplorar";
 import { useLocalizacao } from "@/hooks/useLocalizacao";
 import { useImpulsionados } from "@/hooks/useImpulsionados";
 import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
+import { BannerProdutoPatrocinado } from "@/components/cards/BannerProdutoPatrocinado";
 import { FILTROS_EXPLORAR, TIPOS_EXPLORAR, filtrosDaUrl } from "@/utils/explorar";
 import { rotuloLocalizacao } from "@/utils/localizacao";
 
@@ -35,20 +36,23 @@ function Esqueleto({ tipo }) {
   );
 }
 
-/** Páginas /lojas, /produtos e /servicos: busca, lista em cards e "carregar mais", no visual da nova home. */
-/** Topo da página Serviços: até 2 serviços impulsionados (o mais perto primeiro), com o selo "Patrocinado". */
-function Patrocinados() {
-  const impulsionados = useImpulsionados();
+/** Topo das páginas Serviços e Produtos: até 2 itens impulsionados (o mais perto primeiro), com o selo "Patrocinado". */
+function Patrocinados({ tipo }) {
+  const impulsionados = useImpulsionados(tipo);
   if (!impulsionados.length) return null;
   return (
-    <section aria-label="Serviços patrocinados" className="mb-4 grid gap-3 lg:grid-cols-2">
-      {impulsionados.slice(0, 2).map((servico) => (
-        <BannerPatrocinado key={servico.id} servico={servico} />
-      ))}
+    <section aria-label={tipo === "produto" ? "Produtos patrocinados" : "Serviços patrocinados"} className="mb-4 grid gap-3 lg:grid-cols-2">
+      {impulsionados.slice(0, 2).map((item) =>
+        tipo === "produto" ? <BannerProdutoPatrocinado key={item.id} produto={item} /> : <BannerPatrocinado key={item.id} servico={item} />
+      )}
     </section>
   );
 }
 
+// Páginas com patrocinados no topo (só sem busca e sem filtro) e o tipo do anúncio de cada uma.
+const TIPO_PATROCINADO = { servicos: "servico", produtos: "produto" };
+
+/** Páginas /lojas, /produtos e /servicos: busca, lista em cards e "carregar mais", no visual da nova home. */
 export default function ExplorarPage({ tipo }) {
   const { usuario } = useAuth();
   const { localizacao } = useLocalizacao();
@@ -211,7 +215,7 @@ export default function ExplorarPage({ tipo }) {
             </div>
           )}
 
-          {lista.estado === "ok" && tipo === "servicos" && !termoUrl && !valorFiltro && <Patrocinados />}
+          {lista.estado === "ok" && TIPO_PATROCINADO[tipo] && !termoUrl && !valorFiltro && <Patrocinados key={tipo} tipo={TIPO_PATROCINADO[tipo]} />}
           {lista.estado === "ok" && <Lista tipo={tipo} lista={lista} />}
         </div>
       </main>
