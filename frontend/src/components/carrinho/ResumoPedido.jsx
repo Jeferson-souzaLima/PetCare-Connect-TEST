@@ -6,7 +6,7 @@ import { formatarMoeda } from "../../utils/formatadores";
 function textoDoFrete(retirada, frete) {
   if (retirada === "retirada") return "Retirada na loja";
   if (frete.estado === "calculando") return "Calculando...";
-  if (frete.estado === "sem_local") return "Defina o local";
+  if (frete.estado === "sem_endereco") return "Informe o endereço";
   if (frete.estado !== "ok") return "Indisponível";
   return frete.frete > 0 ? formatarMoeda(frete.frete) : "Grátis";
 }

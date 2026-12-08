@@ -25,7 +25,7 @@ function ipDoCliente(req) {
     return req.ip;
 }
 
-function criarLimitador({ janelaMs, limite, mensagem, ignorarSucessos = false }) {
+function criarLimitador({ janelaMs, limite, mensagem, ignorarSucessos = false, porUsuario = false }) {
     return rateLimit({
         windowMs: janelaMs,
         limit: limite,
@@ -33,7 +33,8 @@ function criarLimitador({ janelaMs, limite, mensagem, ignorarSucessos = false })
         standardHeaders: 'draft-7',
         legacyHeaders: false,
         // ipKeyGenerator agrupa IPv6 por sub-rede (/56), evitando burla trocando o endereço.
-        keyGenerator: (req) => ipKeyGenerator(ipDoCliente(req)),
+        // porUsuario (rota com login): conta por conta, pois celulares dividem o mesmo IP da operadora.
+        keyGenerator: (req) => (porUsuario && req.usuario?.id ? `usuario:${req.usuario.id}` : ipKeyGenerator(ipDoCliente(req))),
         handler: (_req, res, _next, opcoes) =>
             res.status(opcoes.statusCode).json({ mensagem, message: mensagem })
     });
@@ -93,5 +94,13 @@ module.exports = {
         janelaMs: QUINZE_MINUTOS,
         limite: 30,
         mensagem: 'Muitas consultas de localização. Aguarde alguns minutos e tente novamente.'
+    }),
+
+    // Cada endereço novo consulta o Nominatim e o OSRM, que têm limite para o site todo.
+    limitarCalculoFrete: criarLimitador({
+        janelaMs: QUINZE_MINUTOS,
+        limite: 40,
+        porUsuario: true,
+        mensagem: 'Muitos cálculos de entrega. Aguarde alguns minutos e tente novamente.'
     })
 };

@@ -16,9 +16,9 @@ import {
   AgendamentoErro,
 } from "../components/agendamento/EstadosAgendamento";
 import { useDadosAgendamento } from "../hooks/useDadosAgendamento";
+import { useEnderecoEntrega } from "../hooks/useEnderecoEntrega";
 import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import { dataLocalISO } from "../utils/formatadores";
-import { enderecoEmTexto } from "../utils/endereco";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
 
 export default function Agendamento() {
@@ -33,10 +33,6 @@ export default function Agendamento() {
     loading,
     erro,
     setErro,
-    endereco,
-    possuiEnderecoPerfil,
-    carregandoPerfil,
-    coordenadasEntrega,
   } = useDadosAgendamento(lojaId, servicoId);
 
   const [petSelecionado, setPetSelecionado] = useState("");
@@ -55,14 +51,15 @@ export default function Agendamento() {
   const [petParaEditar, setPetParaEditar] = useState(null);
 
   // ==========================================================
-  // FRETE / LOCALIZAÇÃO
+  // BUSCA E ENTREGA
   // ==========================================================
 
-  // Um valor só (buscar e devolver), calculado pela API para o local do app ou o da conta.
+  // Um valor só (buscar e devolver), calculado pela API para o endereço que a loja recebe.
+  const endereco = useEnderecoEntrega();
   const frete = useFreteEntrega({
     lojaId: Number(lojaId),
     ativo: transporte === "com",
-    coordenadasConta: coordenadasEntrega,
+    endereco: endereco.escolhido,
   });
 
   // ==========================================================
@@ -176,7 +173,7 @@ export default function Agendamento() {
     }
 
     if (transporte === "com" && !frete.pronto) {
-      alert(frete.mensagem || "Defina o local da busca e entrega para calcular o valor.");
+      alert(frete.mensagem || "Informe o endereço da busca e entrega para calcular o valor.");
       return;
     }
 
@@ -217,13 +214,12 @@ export default function Agendamento() {
 
             observacoes,
 
-            // O valor é recalculado pela API a partir da localização.
+            // A API recalcula o valor e recusa se for diferente do que está na tela.
             busca_entrega: buscaEntrega,
             ...(buscaEntrega && {
-              latitude: frete.local.latitude,
-              longitude: frete.local.longitude,
-              // Calculado pelo endereço da conta: a loja recebe o endereço; senão, o ponto no mapa.
-              endereco_busca: ["conta", "perfil"].includes(frete.local.origem) ? enderecoEmTexto(endereco) || null : null,
+              endereco: endereco.escolhido,
+              frete_confirmado: frete.frete,
+              ...(frete.pontoConfirmado && { ponto_confirmado: frete.pontoConfirmado }),
             }),
           }),
         }
@@ -232,6 +228,7 @@ export default function Agendamento() {
       const resultado = await response.json();
 
       if (!response.ok) {
+        if (buscaEntrega && response.status === 409) frete.recalcular();
         throw new Error(
           resultado.message ||
             resultado.mensagem ||
@@ -368,8 +365,6 @@ export default function Agendamento() {
             setTransporte(opcao);
             setErro(null);
           }}
-          carregandoPerfil={carregandoPerfil}
-          possuiEnderecoPerfil={possuiEnderecoPerfil}
           endereco={endereco}
           frete={frete}
         />

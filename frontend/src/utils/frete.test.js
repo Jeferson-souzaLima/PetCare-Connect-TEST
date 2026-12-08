@@ -1,19 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { distanciasDeExemplo, localDoFrete, modoDoFrete, simularFrete, valoresDoModo } from "./frete.js";
-
-test("localDoFrete: local do app primeiro; sem ele, o endereço da conta; sem nada, null", () => {
-  const app = { origem: "gps", cidade: "Osasco", uf: "SP", latitude: -23.5, longitude: -46.7 };
-  const conta = { latitude: "-23.6", longitude: "-46.8" };
-
-  assert.deepEqual(localDoFrete(app, conta), { latitude: -23.5, longitude: -46.7, origem: "gps", rotulo: "Sua localização atual (Osasco - SP)" });
-  assert.equal(localDoFrete({ ...app, origem: "busca" }, conta).rotulo, "Osasco - SP");
-  assert.equal(localDoFrete({ ...app, origem: "busca" }, conta).origem, "busca");
-  assert.equal(localDoFrete({ ...app, origem: "perfil" }, conta).rotulo, "Meu endereço (Osasco - SP)");
-  assert.deepEqual(localDoFrete(null, conta), { latitude: -23.6, longitude: -46.8, origem: "conta", rotulo: "Endereço salvo na sua conta" });
-  assert.equal(localDoFrete(null, { latitude: null, longitude: null }), null);
-  assert.equal(localDoFrete(null, null), null);
-});
+import { distanciasDeExemplo, modoDoFrete, simularFrete, valoresDoModo } from "./frete.js";
 
 test("modoDoFrete e valoresDoModo: os 3 modos usam os mesmos campos da loja", () => {
   assert.equal(modoDoFrete({ taxa_entrega_fixa: "0.00", taxa_entrega_por_km: "0.00" }), "gratis");

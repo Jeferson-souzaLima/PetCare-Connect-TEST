@@ -20,7 +20,7 @@ const OPCOES_TRANSPORTE = [
 
 /**
  * Escolha do transporte do pet. Quando "busca e entrega" está selecionada,
- * exibe o endereço/localização usados no cálculo do frete.
+ * exibe o endereço usado no cálculo do valor.
  */
 export default function SeletorTransporte({
   transporte,

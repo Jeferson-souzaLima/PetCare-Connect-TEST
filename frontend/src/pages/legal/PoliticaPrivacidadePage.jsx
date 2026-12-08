@@ -47,6 +47,7 @@ export default function PoliticaPrivacidadePage() {
         <li><strong>Mercado Pago:</strong> processa os pagamentos.</li>
         <li><strong>Provedores de infraestrutura</strong> que hospedam e operam a plataforma: Vercel (site), Render (servidor), Aiven (banco de dados), Cloudflare (rede e armazenamento de imagens) e Brevo (envio de e-mails).</li>
         <li><strong>OpenStreetMap (Nominatim) e ViaCEP:</strong> recebem o endereço ou o CEP informado para encontrar as coordenadas e completar o endereço.</li>
+        <li><strong>OSRM (servidor de rotas mantido pela FOSSGIS, na Alemanha):</strong> recebe as coordenadas da loja e do local da entrega, sem seu nome ou contato, para calcular o caminho e o valor da entrega.</li>
         <li><strong>Google Fonts:</strong> fornece as fontes do site; ao carregar a página, seu navegador se conecta ao Google, que recebe seu endereço IP.</li>
         <li><strong>Autoridades públicas</strong>, quando houver obrigação legal ou ordem judicial.</li>
       </ul>

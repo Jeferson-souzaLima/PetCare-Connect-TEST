@@ -9,10 +9,16 @@ const { estornarVendaSePaga } = require('../Services/estornoService');
 const { podeAcessar, podeAcessarReferencia } = require('../utils/acessoRegistro');
 const { garantirLojaRecebeOnline } = require('../Services/cobrancaService');
 const { prepararBuscaEntrega } = require('../Services/buscaEntregaService');
+const { erroDeNegocio } = require('../utils/transacao');
 
 /** Agendamento feito pelo cliente exige que a loja receba pagamento online. */
 function exigirRecebimentoOnline(usuario, lojaId) {
-    return usuario.tipo === 'cliente' ? garantirLojaRecebeOnline(lojaId) : Promise.resolve();
+    if (usuario.tipo !== 'cliente') return Promise.resolve();
+    return garantirLojaRecebeOnline(lojaId).catch((erro) => {
+        throw erro?.status === 409
+            ? erroDeNegocio(409, 'Esta loja ainda não está recebendo agendamentos com pagamento online.')
+            : erro;
+    });
 }
 
 /*
@@ -38,12 +44,8 @@ function cancelarComEstorno(res, { id, statusAtual, novoStatus, contexto, mensag
         .catch((erro) => responderErroDoServico(res, erro, contexto, 'Não foi possível cancelar o agendamento.', { comMessage: true }));
 }
 
-/** Erros antes da agenda: loja sem pagamento online (409) ou busca e entrega indisponível (4xx). */
+/** Erros antes da agenda: loja sem pagamento online ou busca e entrega indisponível ou com valor novo (4xx). */
 function responderErroAoPreparar(res, erro) {
-    if (erro?.status === 409) {
-        const mensagem = 'Esta loja ainda não está recebendo agendamentos com pagamento online.';
-        return res.status(409).json({ message: mensagem, mensagem });
-    }
     return responderErroDoServico(res, erro, 'agendamentosController.criarAgendamento: preparar agendamento',
         'Não foi possível concluir o agendamento.', { comMessage: true });
 }

@@ -3,14 +3,15 @@ const router = express.Router();
 const pedidosController = require('../Controllers/pedidosController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
+const { limitarCalculoFrete } = require('../middlewares/rateLimitAuth');
 
 // ===============================
 // CLIENTE
 // ===============================
 
 // Criar pedido
-router.post('/calcular-frete', authMiddleware, authorizeRoles('cliente'), pedidosController.calcularFrete);
-router.post('/checkout', authMiddleware, authorizeRoles('cliente'), pedidosController.checkout);
+router.post('/calcular-frete', authMiddleware, authorizeRoles('cliente'), limitarCalculoFrete, pedidosController.calcularFrete);
+router.post('/checkout', authMiddleware, authorizeRoles('cliente'), limitarCalculoFrete, pedidosController.checkout);
 
 // Ver meus pedidos
 router.get('/meus', authMiddleware, authorizeRoles('cliente'), pedidosController.getMeusPedidos);

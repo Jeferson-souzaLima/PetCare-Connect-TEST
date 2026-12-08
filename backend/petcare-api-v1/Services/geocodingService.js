@@ -1,5 +1,8 @@
 const axios = require("axios");
 const cepService = require("./cepService");
+const { criarConsultaLimitada } = require("../utils/consultaLimitada");
+const { distanciaLinhaRetaKm } = require("../utils/distanciaLinhaReta");
+const { normalizarTexto } = require("../utils/texto");
 
 /*
  * Nominatim (OpenStreetMap), seguindo a política de uso do serviço público:
@@ -10,66 +13,20 @@ const cepService = require("./cepService");
  */
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 const USER_AGENT = "PetCare Connect/1.0 (+https://www.petcareconnectapp.com.br)";
-const INTERVALO_MINIMO_MS = 1000;
-const VALIDADE_MEMORIA_MS = 24 * 60 * 60 * 1000;
-const MAXIMO_NA_MEMORIA = 500;
 const TEMPO_LIMITE_MS = 8000;
 
-let proximaLiberacao = 0;
-const memoria = new Map();
-
-function esperarAte(instante) {
-    const falta = instante - Date.now();
-    if (falta <= 0) return Promise.resolve();
-    // O timer pode disparar 1 ms antes do previsto: confere de novo antes de liberar.
-    return new Promise((resolve) => setTimeout(resolve, falta)).then(() => esperarAte(instante));
-}
-
-/**
- * Fila de 1 consulta por segundo. O intervalo conta a partir do envio REAL da consulta anterior
- * (e não do horário previsto): se o servidor atrasar uma consulta, a seguinte espera o segundo inteiro.
- */
-let fila = Promise.resolve();
-function aguardarVez() {
-    const vez = fila.then(async () => {
-        await esperarAte(proximaLiberacao);
-        proximaLiberacao = Date.now() + INTERVALO_MINIMO_MS;
-    });
-    fila = vez;
-    return vez;
-}
-
-function lerMemoria(chave) {
-    const item = memoria.get(chave);
-    if (!item) return undefined;
-    if (item.expira < Date.now()) {
-        memoria.delete(chave);
-        return undefined;
-    }
-    return item.valor;
-}
-
-function guardarMemoria(chave, valor) {
-    if (memoria.size >= MAXIMO_NA_MEMORIA) {
-        memoria.delete(memoria.keys().next().value);
-    }
-    memoria.set(chave, { valor, expira: Date.now() + VALIDADE_MEMORIA_MS });
-}
+const consultas = criarConsultaLimitada();
 
 /** Consulta o Nominatim respeitando a fila e a memória. Erros de rede sobem para quem chamou. */
 async function consultarNominatim(caminho, params) {
-    const chave = `${caminho}?${JSON.stringify(params)}`;
-    const guardado = lerMemoria(chave);
-    if (guardado !== undefined) return guardado;
-
-    await aguardarVez();
-    const response = await axios.get(`${NOMINATIM}${caminho}`, {
-        params,
-        headers: { "User-Agent": USER_AGENT },
-        timeout: TEMPO_LIMITE_MS
+    return consultas.consultar(`${caminho}?${JSON.stringify(params)}`, async () => {
+        const response = await axios.get(`${NOMINATIM}${caminho}`, {
+            params,
+            headers: { "User-Agent": USER_AGENT },
+            timeout: TEMPO_LIMITE_MS
+        });
+        return response.data;
     });
-    guardarMemoria(chave, response.data);
-    return response.data;
 }
 
 async function buscarNoNominatim(enderecoCompleto) {
@@ -130,6 +87,56 @@ exports.buscarCoordenadas = async ({
     }
 };
 
+// Candidatas mais afastadas que isso são ruas diferentes com o mesmo nome.
+const MESMA_RUA_KM = 2;
+const BAIRROS = ["suburb", "neighbourhood", "quarter", "city_district", "residential"];
+
+const pontoDe = (resultado, precisao) => ({ latitude: Number(resultado.lat), longitude: Number(resultado.lon), precisao });
+
+/** Quanto a rua achada combina com o endereço: CEP igual (3), bairro igual (2), começo do CEP igual (1). */
+function notaDaRua({ address }, { cep, bairro }) {
+    const cepAchado = String(address.postcode ?? "").replace(/\D/g, "");
+    if (cepAchado === cep) return 3;
+    if (BAIRROS.some((campo) => normalizarTexto(address[campo]) === normalizarTexto(bairro))) return 2;
+    return cepAchado.slice(0, 5) === cep.slice(0, 5) ? 1 : 0;
+}
+
+/** A rua do endereço entre as candidatas; null se houver homônimas sem como saber qual é. */
+function escolherRua(candidatas, endereco) {
+    const temNumero = ({ address }) => address.house_number === endereco.numero;
+    const [melhor] = candidatas
+        .map((rua) => ({ rua, nota: notaDaRua(rua, endereco), numero: temNumero(rua) ? 1 : 0 }))
+        .sort((a, b) => b.nota - a.nota || b.numero - a.numero);
+    if (!melhor) return null;
+
+    const ponto = pontoDe(melhor.rua, melhor.numero ? "numero" : "rua");
+    const umaRuaSo = candidatas.every((outra) => distanciaLinhaRetaKm(ponto, pontoDe(outra)) <= MESMA_RUA_KM);
+    return melhor.nota > 0 || umaRuaSo ? ponto : null;
+}
+
+/**
+ * Endereço completo → { latitude, longitude, precisao: "numero" | "rua" | "bairro" }, só com
+ * resultados da mesma cidade. Null quando nem o bairro é achado ou o mapa está fora do ar.
+ */
+exports.localizarEndereco = async (endereco) => {
+    const { logradouro, numero, bairro, cidade, uf } = endereco;
+    const naCidade = ({ address }) => ufDoEndereco(address) === uf && normalizarTexto(cidadeDoEndereco(address)) === normalizarTexto(cidade);
+    const opcoes = { format: "jsonv2", addressdetails: 1, limit: 10, countrycodes: "br", "accept-language": "pt-BR" };
+
+    try {
+        const ruas = await consultarNominatim("/search", { street: `${numero} ${logradouro}`, city: cidade, ...opcoes });
+        const rua = escolherRua(ruas.filter((r) => r.address?.road && naCidade(r)), endereco);
+        if (rua) return rua;
+
+        const locais = await consultarNominatim("/search", { q: `${bairro}, ${cidade}, ${uf}`, ...opcoes });
+        const local = locais.find((l) => BAIRROS.includes(l.addresstype) && naCidade(l));
+        return local ? pontoDe(local, "bairro") : null;
+    } catch (err) {
+        console.error("Erro ao localizar endereço de entrega:", err.code ?? err.message);
+        return null;
+    }
+};
+
 /** Coordenadas → { cidade, uf } (ou null se o ponto não estiver numa cidade brasileira). */
 exports.buscarCidadePorCoordenadas = async (latitude, longitude) => {
     const dados = await consultarNominatim("/reverse", {
@@ -182,7 +189,4 @@ exports.buscarCidade = async (texto) => {
 };
 
 /** Esvazia a memória e a fila (usado nos testes). */
-exports.limparMemoria = () => {
-    memoria.clear();
-    proximaLiberacao = 0;
-};
+exports.limparMemoria = consultas.limpar;

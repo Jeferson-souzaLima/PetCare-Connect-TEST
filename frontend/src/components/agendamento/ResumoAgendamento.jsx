@@ -132,8 +132,8 @@ export default function ResumoAgendamento({
             <span className="font-medium text-gray-800">
               {frete.estado === "calculando"
                 ? "Calculando..."
-                : frete.estado === "sem_local"
-                ? "Defina o local"
+                : frete.estado === "sem_endereco"
+                ? "Informe o endereço"
                 : !frete.pronto
                 ? "Indisponível"
                 : frete.frete > 0
