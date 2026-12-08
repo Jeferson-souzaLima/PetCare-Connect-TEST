@@ -10,7 +10,6 @@ geocoding.buscarCoordenadas = async () => coordenadasDoMapa;
 const db = require('../db');
 const lojasRoutes = require('../Routes/lojas');
 const { validarDadosLoja } = require('../utils/validacaoLoja');
-const { calcularFrete } = require('../Services/pedidoCheckoutService');
 
 const LOJA_VALIDA = { nome_fantasia: 'Pet Feliz', entrega_ativa: true, taxa_entrega_fixa: 5, taxa_entrega_por_km: 2, raio_entrega_km: 8 };
 
@@ -47,14 +46,4 @@ test('salvar loja com entrega ativa, mas endereço não achado no mapa: salva e 
     r = await salvar();
     assert.equal(r.body.loja.localizada, true);
     assert.equal(r.body.aviso, undefined);
-});
-
-test('frete fora do raio: a mensagem diz a distância e até onde a loja entrega', async (t) => {
-    simularBanco(t, db, [[/FROM lojas WHERE id = \?/, [{ id: 4, entrega_ativa: 1, latitude: -23.55, longitude: -46.63, raio_entrega_km: '10.00', taxa_entrega_fixa: '5.00', taxa_entrega_por_km: '2.00' }]]]);
-    await assert.rejects(
-        calcularFrete({ lojaId: 4, latitude: -22.9, longitude: -43.2 }),
-        (erro) => erro.status === 400 && /fica a [\d.,]+ km e a loja entrega até 10 km/.test(erro.message)
-    );
-    const dentro = await calcularFrete({ lojaId: 4, latitude: -23.56, longitude: -46.63 });
-    assert.equal(dentro.frete, Number((5 + dentro.distancia_km * 2).toFixed(2)));
 });

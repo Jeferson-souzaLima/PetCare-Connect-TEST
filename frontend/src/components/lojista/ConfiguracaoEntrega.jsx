@@ -99,7 +99,7 @@ export function ConfiguracaoEntrega({ form, setForm, localizada }) {
                 <CampoValor rotulo="Valor por km (R$)" nome="taxa_entrega_por_km" valor={form.taxa_entrega_por_km} aoMudar={mudarCampo} maximo={50} />
               </>
             )}
-            <CampoValor rotulo="Entrego até (km)" nome="raio_entrega_km" valor={form.raio_entrega_km} aoMudar={mudarCampo} passo="0.5" maximo={100} ajuda="Mais longe que isso, o cliente não vê a entrega." />
+            <CampoValor rotulo="Entrego até (km)" nome="raio_entrega_km" valor={form.raio_entrega_km} aoMudar={mudarCampo} passo="0.5" maximo={100} ajuda="Distância de carro. Mais longe que isso, o cliente não pode pedir entrega." />
           </div>
 
           {exemplos.length > 0 && (
@@ -122,7 +122,7 @@ export function ConfiguracaoEntrega({ form, setForm, localizada }) {
           )}
 
           <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-gray-500">
-            <li>A distância é medida em linha reta, da loja até o local do cliente.</li>
+            <li>A distância é a do caminho de carro, da loja até o endereço do cliente.</li>
             <li>O mesmo valor vale para a busca e entrega de pets nos serviços: é cobrado uma vez só e cobre buscar e devolver o pet.</li>
             <li>O valor da entrega fica todo com você, sem comissão da PetCare.</li>
           </ul>

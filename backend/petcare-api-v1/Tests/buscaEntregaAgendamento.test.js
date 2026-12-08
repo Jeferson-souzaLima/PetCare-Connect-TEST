@@ -10,18 +10,24 @@ const { Preference } = require('mercadopago');
 const db = require('../db');
 const { cifrar } = require('../utils/criptografiaToken');
 const { agoraNoHorarioDasLojas, adicionarDias } = require('../utils/dataLocal');
+const geocoding = require('../Services/geocodingService');
+const rotas = require('../Services/rotasService');
 const agendamentosRoutes = require('../Routes/agendamentos');
 const pagamentosRoutes = require('../Routes/pagamentos');
 
 /*
  * Busca e entrega no agendamento: o valor é calculado pela API (taxa fixa +
- * por km, dentro do raio da loja), gravado no agendamento e cobrado junto com
+ * por km da rota, até a distância máxima da loja), gravado no agendamento e cobrado junto com
  * o serviço; a comissão continua só sobre o serviço.
  */
 const LOJA = { id: 4, ativo: 1, entrega_ativa: 1, latitude: -23.55, longitude: -46.63, raio_entrega_km: 10, taxa_entrega_fixa: '5.00', taxa_entrega_por_km: '2.00' };
 const CONTA_MP = () => ({ loja_id: 4, access_token_cifrado: cifrar('APP_USR-loja-4'), refresh_token_cifrado: cifrar('TG'), token_expira_em: new Date(Date.now() + 90 * 86400000) });
 
-function banco(t, loja = LOJA) {
+const ENDERECO = { cep: '01001-000', logradouro: 'Rua das Flores', numero: '10', complemento: 'apto 2', bairro: 'Centro', cidade: 'São Paulo', uf: 'SP' };
+
+function banco(t, loja = LOJA, km = 3) {
+    t.mock.method(geocoding, 'localizarEndereco', async () => ({ latitude: -23.56, longitude: -46.64, precisao: 'rua' }));
+    t.mock.method(rotas, 'distanciaDeCarro', async () => ({ km, estimada: false }));
     return simularBanco(t, db, [
         [/l\.ativo = 1 WHERE s\.id = \?/, [{ id: 50, loja_id: 4, ativo: 1, duracao_min: 30 }]],
         [/FROM lojas_mercadopago/, () => [CONTA_MP()]],
@@ -41,12 +47,12 @@ const insert = (consultas) => consultas.find((c) => /^INSERT INTO agendamentos/.
 test('busca e entrega: o valor vem da API (taxa da loja), não do site, e vai para o agendamento', async (t) => {
     const consultas = banco(t);
     const r = await agendar(corpo({
-        busca_entrega: true, latitude: -23.55, longitude: -46.63,
-        endereco_busca: ' Rua das Flores, 10 - Centro, São Paulo/SP ', valor_busca_entrega: 0.01
+        busca_entrega: true, endereco: ENDERECO, frete_confirmado: 11,
+        latitude: -23.55, longitude: -46.63, endereco_busca: 'Outro lugar', valor_busca_entrega: 0.01
     }));
     assert.equal(r.status, 201);
     // As cinco últimas colunas: busca_entrega, valor, endereço, latitude e longitude.
-    assert.deepEqual(insert(consultas).values.slice(-5), [1, 5, 'Rua das Flores, 10 - Centro, São Paulo/SP', -23.55, -46.63]);
+    assert.deepEqual(insert(consultas).values.slice(-5), [1, 11, 'Rua das Flores, 10 - apto 2 - Centro, São Paulo/SP, CEP 01001000', -23.56, -46.64]);
 });
 
 test('sem busca e entrega o agendamento grava 0 e nenhum endereço', async (t) => {
@@ -56,16 +62,18 @@ test('sem busca e entrega o agendamento grava 0 e nenhum endereço', async (t) =
     assert.deepEqual(insert(consultas).values.slice(-5), [0, 0, null, null, null]);
 });
 
-test('busca e entrega fora do raio, sem localização ou em loja sem entrega: 400 sem gravar', async (t) => {
-    for (const [loja, extra, mensagem] of [
-        [LOJA, { latitude: -22.9, longitude: -43.2 }, /fora do raio/],
-        [LOJA, {}, /localização/],
-        [{ ...LOJA, entrega_ativa: 0 }, { latitude: -23.55, longitude: -46.63 }, /não possui entrega/]
+test('busca e entrega longe demais, sem endereço, com valor mudado ou em loja sem entrega: recusa sem gravar', async (t) => {
+    const valido = { endereco: ENDERECO, frete_confirmado: 11 };
+    for (const [loja, km, extra, status, mensagem] of [
+        [LOJA, 12, valido, 400, /fora da área de entrega/],
+        [LOJA, 3, {}, 400, /CEP/],
+        [LOJA, 3, { ...valido, frete_confirmado: 5 }, 409, /mudou para/],
+        [{ ...LOJA, entrega_ativa: 0 }, 3, valido, 400, /não possui entrega/]
     ]) {
         await t.test(String(mensagem), async (st) => {
-            const consultas = banco(st, loja);
+            const consultas = banco(st, loja, km);
             const r = await agendar(corpo({ busca_entrega: true, ...extra }));
-            assert.equal(r.status, 400);
+            assert.equal(r.status, status);
             assert.match(r.body.mensagem, mensagem);
             assert.equal(insert(consultas), undefined);
         });

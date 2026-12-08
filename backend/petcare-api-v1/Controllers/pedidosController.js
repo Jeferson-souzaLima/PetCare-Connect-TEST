@@ -1,9 +1,7 @@
 const pedidosModel = require('../Models/pedidosModel');
 const db = require('../db');
-const {
-    criarPedidoReservado,
-    calcularFrete
-} = require('../Services/pedidoCheckoutService');
+const { criarPedidoReservado } = require('../Services/pedidoCheckoutService');
+const { calcularFrete, lerEnderecoEntrega } = require('../Services/freteService');
 const { garantirLojaRecebeOnline, iniciarCobranca } = require('../Services/cobrancaService');
 const { estornarVendaSePaga } = require('../Services/estornoService');
 
@@ -278,15 +276,14 @@ exports.cancelarPeloCliente = (req, res) => {
 
 exports.calcularFrete = async (req, res) => {
     try {
-        const { loja_id, latitude, longitude } = req.body;
-
-        const resultado = await calcularFrete({
+        const { loja_id, endereco, ponto_confirmado } = req.body ?? {};
+        const { frete, distancia_km, estimada, local } = await calcularFrete({
             lojaId: loja_id,
-            latitude,
-            longitude
+            endereco: lerEnderecoEntrega(endereco),
+            pontoConfirmado: ponto_confirmado
         });
 
-        return res.json(resultado);
+        return res.json({ frete, distancia_km, estimada, precisao: local.precisao });
 
     } catch (erro) {
         return responderErroDoServico(res, erro, 'pedidosController.calcularFrete', 'Não foi possível calcular o frete.');

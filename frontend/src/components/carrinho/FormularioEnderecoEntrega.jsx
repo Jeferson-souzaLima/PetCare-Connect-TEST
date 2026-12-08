@@ -1,19 +1,9 @@
 import { Check, Save, Search } from "lucide-react";
 
-/** Formulário de endereço de entrega, com busca de CEP e opção de salvar no perfil. */
-export default function FormularioEnderecoEntrega({
-  possuiEnderecoPerfil,
-  endereco,
-  setEndereco,
-  buscarCep,
-  buscandoCep,
-  erroEndereco,
-  salvarNoPerfil,
-  setSalvarNoPerfil,
-  aplicarEndereco,
-  salvandoEndereco,
-  onCancelar,
-}) {
+/** Formulário de endereço, com busca de CEP e opção de salvar no perfil. endereco: resultado de useEnderecoEntrega. */
+export default function FormularioEnderecoEntrega({ endereco: entrega }) {
+  const { formulario: endereco, setFormulario: setEndereco, buscarCep, buscandoCep, erro, salvarNoPerfil, setSalvarNoPerfil, salvando } = entrega;
+
   return (
     <>
       {/* FORMULÁRIO DE ENDEREÇO */}
@@ -177,9 +167,9 @@ export default function FormularioEnderecoEntrega({
         </label>
       </div>
 
-      {erroEndereco && (
+      {erro && (
         <p className="mt-3 text-sm text-red-700">
-          {erroEndereco}
+          {erro}
         </p>
       )}
 
@@ -211,8 +201,8 @@ export default function FormularioEnderecoEntrega({
       <div className="mt-5 flex flex-col sm:flex-row gap-3">
         <button
           type="button"
-          onClick={aplicarEndereco}
-          disabled={salvandoEndereco}
+          onClick={entrega.aplicar}
+          disabled={salvando}
           className="
             flex-1
             flex
@@ -230,7 +220,7 @@ export default function FormularioEnderecoEntrega({
             disabled:opacity-60
           "
         >
-          {salvandoEndereco ? (
+          {salvando ? (
             "Salvando..."
           ) : (
             <>
@@ -240,10 +230,10 @@ export default function FormularioEnderecoEntrega({
           )}
         </button>
 
-        {possuiEnderecoPerfil && (
+        {entrega.podeCancelar && (
           <button
             type="button"
-            onClick={onCancelar}
+            onClick={entrega.cancelar}
             className="
               rounded-xl
               border

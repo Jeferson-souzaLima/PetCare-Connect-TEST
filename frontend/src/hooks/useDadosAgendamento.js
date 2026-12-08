@@ -1,15 +1,8 @@
 import { API_URL } from "@/services/apiUrl";
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  ENDERECO_VAZIO,
-  enderecoEstaCompleto,
-  extrairEndereco,
-} from "../utils/endereco";
-
 /**
- * Carrega o que a tela de agendamento precisa: loja, serviço, pets do cliente
- * e o endereço/coordenadas salvos no perfil (para o cálculo da busca e entrega).
+ * Carrega o que a tela de agendamento precisa: loja, serviço e pets do cliente.
  */
 export function useDadosAgendamento(lojaId, servicoId) {
   const [loja, setLoja] = useState(null);
@@ -18,11 +11,6 @@ export function useDadosAgendamento(lojaId, servicoId) {
 
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(null);
-
-  const [coordenadasEntrega, setCoordenadasEntrega] = useState(null);
-  const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
-  const [possuiEnderecoPerfil, setPossuiEnderecoPerfil] = useState(false);
-  const [carregandoPerfil, setCarregandoPerfil] = useState(true);
 
   const carregarPets = useCallback(async () => {
     try {
@@ -49,8 +37,6 @@ export function useDadosAgendamento(lojaId, servicoId) {
         setLoading(true);
         setErro(null);
 
-        const token = localStorage.getItem("token");
-
         const [lojaResponse, servicoResponse] = await Promise.all([
           fetch(`${API_URL}/lojas/${lojaId}`),
           fetch(`${API_URL}/servicos/${servicoId}`),
@@ -71,47 +57,6 @@ export function useDadosAgendamento(lojaId, servicoId) {
 
         setLoja(lojaData);
         setServico(servicoData);
-
-        // Tenta aproveitar as coordenadas já salvas no perfil.
-        if (token) {
-          try {
-            const perfilResponse = await fetch(
-              `${API_URL}/usuarios/me`,
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                },
-              }
-            );
-
-            if (perfilResponse.ok) {
-              const perfilData = await perfilResponse.json();
-              const perfil = perfilData.usuario || perfilData;
-
-              const enderecoPerfil = extrairEndereco(perfil);
-
-              setEndereco(enderecoPerfil);
-              setPossuiEnderecoPerfil(enderecoEstaCompleto(enderecoPerfil));
-
-              if (
-                perfil.latitude != null &&
-                perfil.longitude != null
-              ) {
-                setCoordenadasEntrega({
-                  latitude: Number(perfil.latitude),
-                  longitude: Number(perfil.longitude),
-                });
-              }
-            }
-          } catch (error) {
-            console.warn(
-              "Não foi possível carregar os dados do perfil:",
-              error
-            );
-          } finally {
-            setCarregandoPerfil(false);
-          }
-        }
 
         await carregarPets();
       } catch (error) {
@@ -142,9 +87,5 @@ export function useDadosAgendamento(lojaId, servicoId) {
     loading,
     erro,
     setErro,
-    endereco,
-    possuiEnderecoPerfil,
-    carregandoPerfil,
-    coordenadasEntrega,
   };
 }

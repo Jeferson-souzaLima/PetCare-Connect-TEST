@@ -140,7 +140,7 @@ export const ARTIGOS_AJUDA = [
     pergunta: "Como é calculado o frete?",
     resposta: [
       "Em Configurações, na parte Entrega, você escolhe como cobra: grátis, um valor fixo ou por distância (uma taxa de saída mais um valor por km). Também define até quantos km entrega; a tela mostra quanto o cliente paga em cada distância.",
-      "A distância é medida em linha reta, da loja até o local do cliente. Fora do raio, o cliente não vê a opção de entrega.",
+      "A distância é a do caminho de carro, da loja até o endereço do cliente. Se o serviço de mapas falhar, ela é estimada para a venda não parar. Endereços além do seu limite (o raio de entrega) não podem escolher a entrega.",
       "O mesmo valor vale para a busca e entrega de pets nos serviços: é cobrado uma vez só e cobre buscar e devolver o pet.",
       "Se o endereço da loja não for achado no mapa, a entrega fica indisponível e a tela de Configurações avisa. Confira rua, número, cidade e CEP.",
     ],

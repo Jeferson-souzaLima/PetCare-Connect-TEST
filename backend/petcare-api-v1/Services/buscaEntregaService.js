@@ -1,32 +1,27 @@
-const { calcularFrete } = require('./pedidoCheckoutService');
-const { erroDeNegocio } = require('../utils/transacao');
+const { calcularFrete, exigirFreteConfirmado, lerEnderecoEntrega } = require('./freteService');
 
 const LIMITE_ENDERECO = 255;
 
+/** Endereço em uma linha, como a loja recebe (ex.: "Rua A, 10 - apto 2 - Centro, Cotia/SP, CEP 06700000"). */
+function enderecoEmTexto({ logradouro, numero, complemento, bairro, cidade, uf, cep }) {
+    const rua = [`${logradouro}, ${numero}`, complemento, bairro].filter(Boolean).join(' - ');
+    return `${rua}, ${cidade}/${uf}, CEP ${cep}`.slice(0, LIMITE_ENDERECO);
+}
+
 /**
  * Busca e entrega pedida pelo cliente no agendamento. O valor é recalculado
- * aqui, com a mesma regra do frete dos pedidos (loja com entrega ativa e
- * dentro do raio); o valor mostrado no site não é usado.
+ * aqui, com a mesma regra do frete dos pedidos, para o endereço que a loja
+ * recebe; precisa ser igual ao que o cliente confirmou no site.
  * Sem pedido de busca e entrega, devolve null.
  */
 async function prepararBuscaEntrega(lojaId, corpo) {
     if (corpo?.busca_entrega !== true) return null;
 
-    const latitude = Number(corpo.latitude);
-    const longitude = Number(corpo.longitude);
+    const endereco = lerEnderecoEntrega(corpo.endereco);
+    const { frete, local } = await calcularFrete({ lojaId, endereco, pontoConfirmado: corpo.ponto_confirmado });
+    exigirFreteConfirmado(frete, corpo.frete_confirmado);
 
-    if (corpo.latitude == null || corpo.longitude == null
-        || !Number.isFinite(latitude) || !Number.isFinite(longitude)
-        || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-        throw erroDeNegocio(400, 'Informe a localização para a busca e entrega.');
-    }
-
-    const { frete } = await calcularFrete({ lojaId, latitude, longitude });
-    const endereco = typeof corpo.endereco_busca === 'string'
-        ? corpo.endereco_busca.trim().slice(0, LIMITE_ENDERECO)
-        : '';
-
-    return { valor: frete, endereco: endereco || null, latitude, longitude };
+    return { valor: frete, endereco: enderecoEmTexto(endereco), latitude: local.latitude, longitude: local.longitude };
 }
 
 module.exports = { prepararBuscaEntrega };

@@ -1,105 +1,13 @@
 const db = require('../db');
 const { transacao } = require('../utils/transacao');
 const { precoVigenteSql } = require('../utils/vitrineProduto');
+const { calcularFrete, exigirFreteConfirmado, lerEnderecoEntrega } = require('./freteService');
 
 const executar = (sql, valores = []) => new Promise((resolve, reject) => {
     db.query(sql, valores, (erro, resultado) =>
         erro ? reject(erro) : resolve(resultado)
     );
 });
-
-function distanciaKm(origemLat, origemLng, destinoLat, destinoLng) {
-    const radianos = graus => graus * Math.PI / 180;
-    const raioTerra = 6371;
-
-    const dLat = radianos(destinoLat - origemLat);
-    const dLng = radianos(destinoLng - origemLng);
-
-    const a =
-        Math.sin(dLat / 2) ** 2 +
-        Math.cos(radianos(origemLat)) *
-        Math.cos(radianos(destinoLat)) *
-        Math.sin(dLng / 2) ** 2;
-
-    return raioTerra *
-        2 *
-        Math.atan2(
-            Math.sqrt(a),
-            Math.sqrt(1 - a)
-        );
-}
-
-async function calcularFrete({ lojaId, latitude, longitude }) {
-
-    if (!Number.isInteger(Number(lojaId))) {
-        const erro = new Error('Loja inválida.');
-        erro.status = 400;
-        throw erro;
-    }
-
-    if (
-        !Number.isFinite(Number(latitude)) ||
-        !Number.isFinite(Number(longitude))
-    ) {
-        const erro = new Error(
-            'Defina a localização da entrega para calcular o frete.'
-        );
-        erro.status = 400;
-        throw erro;
-    }
-
-    const lojas = await executar(
-        'SELECT * FROM lojas WHERE id = ? AND ativo = 1',
-        [lojaId]
-    );
-
-    if (!lojas.length) {
-        const erro = new Error('Loja indisponível.');
-        erro.status = 404;
-        throw erro;
-    }
-
-    const loja = lojas[0];
-
-    if (
-        !loja.entrega_ativa ||
-        loja.latitude == null ||
-        loja.longitude == null
-    ) {
-        const erro = new Error(
-            'Esta loja não possui entrega disponível.'
-        );
-        erro.status = 400;
-        throw erro;
-    }
-
-    const km = distanciaKm(
-        Number(loja.latitude),
-        Number(loja.longitude),
-        Number(latitude),
-        Number(longitude)
-    );
-
-
-    if (km > Number(loja.raio_entrega_km)) {
-        const formatarKm = (valor) => Number(valor).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-        const erro = new Error(
-            `O local da entrega está fora do raio de entrega da loja: fica a ${formatarKm(km)} km e a loja entrega até ${formatarKm(loja.raio_entrega_km)} km.`
-        );
-        erro.status = 400;
-        throw erro;
-    }
-
-    const frete =
-        Number(loja.taxa_entrega_fixa) +
-        km * Number(loja.taxa_entrega_por_km);
-
-    return {
-        disponivel: true,
-        distancia_km: Number(km.toFixed(2)),
-        frete: Number(frete.toFixed(2))
-    };
-}
 
 async function criarPedidoReservado({ usuarioId, dados }) {
 
@@ -108,9 +16,10 @@ async function criarPedidoReservado({ usuarioId, dados }) {
         itens,
         modalidade_entrega: modalidade,
         contato,
-        endereco,
         observacao
     } = dados;
+    let { endereco } = dados;
+    let frete = 0;
 
     if (
         !Number.isInteger(Number(lojaId)) ||
@@ -143,17 +52,12 @@ async function criarPedidoReservado({ usuarioId, dados }) {
         throw erro;
     }
 
-    if (
-        modalidade === 'entrega' &&
-        !endereco?.cep
-            ?.replace(/\D/g, '')
-            ?.match(/^\d{8}$/)
-    ) {
-        const erro = new Error(
-            'Informe um CEP de entrega válido.'
-        );
-        erro.status = 400;
-        throw erro;
+    // Antes da transação: localizar o endereço e a rota consulta serviços externos.
+    if (modalidade === 'entrega') {
+        const pontoConfirmado = endereco?.ponto_confirmado;
+        endereco = lerEnderecoEntrega(endereco);
+        ({ frete } = await calcularFrete({ lojaId, endereco, pontoConfirmado }));
+        exigirFreteConfirmado(frete, dados.frete_confirmado);
     }
 
     // As consultas precisam rodar dentro do trabalho de transacao(): é ali que
@@ -245,20 +149,6 @@ async function criarPedidoReservado({ usuarioId, dados }) {
                 quantidade
             };
         });
-
-        let frete = 0;
-
-        if (modalidade === 'entrega') {
-
-            const resultadoFrete =
-                await calcularFrete({
-                    lojaId,
-                    latitude: endereco.latitude,
-                    longitude: endereco.longitude
-                });
-
-            frete = resultadoFrete.frete;
-        }
 
         const total = Number(
             (subtotal + frete).toFixed(2)
@@ -383,6 +273,5 @@ async function criarPedidoReservado({ usuarioId, dados }) {
 }
 
 module.exports = {
-    criarPedidoReservado,
-    calcularFrete
+    criarPedidoReservado
 };

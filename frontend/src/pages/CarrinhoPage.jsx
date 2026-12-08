@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useCarrinho } from "../context/CarrinhoContext";
@@ -12,16 +12,10 @@ import DadosContato from "../components/carrinho/DadosContato";
 import EnderecoEntrega from "../components/carrinho/EnderecoEntrega";
 import AvisoPagamento from "../components/carrinho/AvisoPagamento";
 import ResumoPedido from "../components/carrinho/ResumoPedido";
-import { LocalDoFrete } from "../components/entrega/LocalDoFrete";
+import { useEnderecoEntrega } from "../hooks/useEnderecoEntrega";
 import { useEntregaDaLoja } from "../hooks/useEntregaDaLoja";
 import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import api from "../services/api";
-import {
-  enderecoEstaCompleto,
-  extrairEndereco,
-  normalizarEndereco as normalizar,
-  validarEnderecoNormalizado,
-} from "../utils/endereco";
 import { formatarMoeda } from "../utils/formatadores";
 
 export default function CarrinhoPage() {
@@ -36,102 +30,34 @@ export default function CarrinhoPage() {
     setModalidadeEntrega: setRetirada,
   } = useCarrinho();
 
-  const { usuario, token, atualizarUsuario } = useAuth();
+  const { usuario } = useAuth();
 
   const [contato, setContato] = useState({
     nome: usuario?.nome || "",
     telefone: usuario?.telefone || "",
   });
 
-  const [endereco, setEndereco] = useState(extrairEndereco(usuario));
-
-  // Coordenadas do endereço salvo na conta: usadas no frete quando não há local definido no app.
-  const [coordenadasConta, setCoordenadasConta] = useState(
-    usuario?.latitude && usuario?.longitude
-      ? {
-          latitude: Number(usuario.latitude),
-          longitude: Number(usuario.longitude),
-        }
-      : null
+  const carregarContato = useCallback(
+    (perfil) => setContato({ nome: perfil.nome || "", telefone: perfil.telefone || "" }),
+    []
   );
-
-  const [editandoEndereco, setEditandoEndereco] = useState(false);
-  const [salvarNoPerfil, setSalvarNoPerfil] = useState(false);
-
-  const [buscandoCep, setBuscandoCep] = useState(false);
+  const endereco = useEnderecoEntrega({ aoCarregarPerfil: carregarContato });
 
   const [erro, setErro] = useState("");
-  const [erroEndereco, setErroEndereco] = useState("");
 
   const [finalizando, setFinalizando] = useState(false);
-  const [salvandoEndereco, setSalvandoEndereco] = useState(false);
 
   const entregaDisponivel = useEntregaDaLoja(carrinho.loja_id);
   const frete = useFreteEntrega({
     lojaId: carrinho.loja_id,
     ativo: retirada === "entrega" && entregaDisponivel,
-    coordenadasConta,
+    endereco: endereco.escolhido,
   });
 
   // Loja que não entrega: a forma de receber volta para a retirada.
   useEffect(() => {
     if (!entregaDisponivel && retirada === "entrega") setRetirada("retirada");
   }, [entregaDisponivel, retirada, setRetirada]);
-
-  /*
-   * Carrega os dados mais recentes do perfil.
-   */
-  useEffect(() => {
-    if (!token) return;
-
-    let ativo = true;
-
-    async function carregarPerfil() {
-      try {
-        const { data } = await api.get("/usuarios/me", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!ativo) return;
-
-        const perfil = data.usuario || data;
-
-        atualizarUsuario(perfil);
-
-        setContato({
-          nome: perfil.nome || "",
-          telefone: perfil.telefone || "",
-        });
-
-        setEndereco(extrairEndereco(perfil));
-
-        if (perfil.latitude && perfil.longitude) {
-          setCoordenadasConta({
-            latitude: Number(perfil.latitude),
-            longitude: Number(perfil.longitude),
-          });
-        }
-      } catch {
-        /*
-         * Se o perfil não puder ser carregado, o checkout continua
-         * funcionando com os dados que eventualmente já existam.
-         */
-      }
-    }
-
-    carregarPerfil();
-
-    return () => {
-      ativo = false;
-    };
-  }, [token, atualizarUsuario]);
-
-  /*
-   * Verifica se existe um endereço completo salvo no perfil.
-   */
-  const possuiEnderecoPerfil = enderecoEstaCompleto(usuario);
 
   /*
    * Quantidade total de itens.
@@ -158,115 +84,6 @@ export default function CarrinhoPage() {
   const totalComFreteFormatado = formatarMoeda(totalComFrete);
 
   /*
-   * Normaliza endereço antes de enviar.
-   */
-  function normalizarEndereco() {
-    return normalizar(endereco);
-  }
-
-  /*
-   * Validação do endereço.
-   */
-  function validarEndereco() {
-    const mensagem = validarEnderecoNormalizado(normalizarEndereco());
-
-    setErroEndereco(mensagem);
-
-    return !mensagem;
-  }
-
-  /*
-   * Busca endereço pelo CEP usando o endpoint já existente.
-   */
-  async function buscarCep() {
-    const cep = endereco.cep.replace(/\D/g, "");
-
-    if (!/^\d{8}$/.test(cep)) {
-      setErroEndereco("Informe um CEP válido para realizar a busca.");
-      return;
-    }
-
-    setBuscandoCep(true);
-    setErroEndereco("");
-
-    try {
-      const { data } = await api.get(`/cep/${cep}`);
-
-      setEndereco((prev) => ({
-        ...prev,
-        cep: data.cep || prev.cep,
-        logradouro: data.logradouro || "",
-        bairro: data.bairro || "",
-        cidade: data.cidade || "",
-        uf: data.uf || "",
-      }));
-    } catch {
-      setErroEndereco(
-        "Não foi possível localizar esse CEP. Confira o número e tente novamente."
-      );
-    } finally {
-      setBuscandoCep(false);
-    }
-  }
-
-  /*
-   * Salva o endereço no perfil quando o usuário optar por isso.
-   * As coordenadas do novo endereço são achadas no mapa pela API.
-   */
-  async function aplicarEndereco() {
-    setErro("");
-    setErroEndereco("");
-
-    if (!validarEndereco()) return;
-
-    const enderecoNormalizado = normalizarEndereco();
-
-    if (salvarNoPerfil) {
-      setSalvandoEndereco(true);
-
-      try {
-        const { data } = await api.put(
-          "/usuarios/me",
-          enderecoNormalizado,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        const perfil = data.usuario || data || enderecoNormalizado;
-        atualizarUsuario(perfil);
-        setCoordenadasConta(
-          perfil.latitude != null && perfil.longitude != null
-            ? { latitude: Number(perfil.latitude), longitude: Number(perfil.longitude) }
-            : null
-        );
-      } catch (requestError) {
-        setErro(
-          requestError.response?.data?.mensagem ||
-            "Não foi possível salvar o endereço no seu perfil."
-        );
-
-        setSalvandoEndereco(false);
-        return;
-      }
-
-      setSalvandoEndereco(false);
-    }
-
-    setEditandoEndereco(false);
-  }
-
-  function cancelarEdicaoEndereco() {
-    setEditandoEndereco(false);
-    setErroEndereco("");
-    setSalvarNoPerfil(false);
-
-    setEndereco(extrairEndereco(usuario));
-  }
-
-  /*
    * Encerra o checkout.
    */
   async function finalizarPedido() {
@@ -282,25 +99,11 @@ export default function CarrinhoPage() {
       return;
     }
 
-    let enderecoComCoordenadas = normalizarEndereco();
-
-    if (retirada === "entrega") {
-      if (!validarEndereco()) {
-        setErro(erroEndereco || "Preencha corretamente o endereço.");
-        return;
-      }
-
-      // O frete vai para o pagamento só depois de calculado para o local mostrado na tela.
-      if (!frete.pronto) {
-        setErro(frete.mensagem || "Defina o local da entrega para calcular o frete.");
-        return;
-      }
-
-      enderecoComCoordenadas = {
-        ...enderecoComCoordenadas,
-        latitude: frete.local.latitude,
-        longitude: frete.local.longitude,
-      };
+    // Só vai para o pagamento com o frete calculado para o endereço mostrado na tela.
+    const comEntrega = retirada === "entrega";
+    if (comEntrega && !frete.pronto) {
+      setErro(frete.mensagem || "Informe o endereço de entrega para calcular o frete.");
+      return;
     }
 
     setFinalizando(true);
@@ -318,7 +121,11 @@ export default function CarrinhoPage() {
 
         contato,
 
-        endereco: enderecoComCoordenadas,
+        // A API recalcula o frete e recusa se for diferente do que está na tela.
+        ...(comEntrega && {
+          endereco: { ...endereco.escolhido, ...(frete.pontoConfirmado && { ponto_confirmado: frete.pontoConfirmado }) },
+          frete_confirmado: frete.frete,
+        }),
       });
 
       window.location.assign(resposta.data.checkout_url);
@@ -327,6 +134,7 @@ export default function CarrinhoPage() {
         requestError.response?.data?.mensagem ||
           "Não foi possível iniciar o pagamento."
       );
+      if (comEntrega && requestError.response?.status === 409) frete.recalcular();
 
       setFinalizando(false);
     }
@@ -385,27 +193,7 @@ export default function CarrinhoPage() {
           <DadosContato contato={contato} setContato={setContato} />
 
           {retirada === "entrega" && (
-            <EnderecoEntrega
-              possuiEnderecoPerfil={possuiEnderecoPerfil}
-              editandoEndereco={editandoEndereco}
-              onAlterar={() => {
-                setEditandoEndereco(true);
-                setSalvarNoPerfil(true);
-                setErroEndereco("");
-              }}
-              endereco={endereco}
-              setEndereco={setEndereco}
-              buscarCep={buscarCep}
-              buscandoCep={buscandoCep}
-              erroEndereco={erroEndereco}
-              salvarNoPerfil={salvarNoPerfil}
-              setSalvarNoPerfil={setSalvarNoPerfil}
-              aplicarEndereco={aplicarEndereco}
-              salvandoEndereco={salvandoEndereco}
-              onCancelar={cancelarEdicaoEndereco}
-            >
-              <LocalDoFrete frete={frete} />
-            </EnderecoEntrega>
+            <EnderecoEntrega endereco={endereco} frete={frete} />
           )}
 
           </div>

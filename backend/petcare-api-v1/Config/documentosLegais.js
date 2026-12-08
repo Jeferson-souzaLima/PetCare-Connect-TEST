@@ -6,5 +6,5 @@
  */
 module.exports = {
     VERSAO_TERMOS: '2026-11-13',
-    VERSAO_PRIVACIDADE: '2026-11-13'
+    VERSAO_PRIVACIDADE: '2026-12-07'
 };
