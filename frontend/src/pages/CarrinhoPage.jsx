@@ -12,12 +12,26 @@ import DadosContato from "../components/carrinho/DadosContato";
 import EnderecoEntrega from "../components/carrinho/EnderecoEntrega";
 import AvisoPagamento from "../components/carrinho/AvisoPagamento";
 import ResumoPedido from "../components/carrinho/ResumoPedido";
+import RevisaoPedido from "../components/carrinho/RevisaoPedido";
+import { IndicadorEtapas } from "../components/compra/IndicadorEtapas";
+import { NavegacaoEtapas } from "../components/compra/NavegacaoEtapas";
+import { AvisoEtapaPendente } from "../components/compra/AvisoEtapaPendente";
 import { useEnderecoEntrega } from "../hooks/useEnderecoEntrega";
 import { useEntregaDaLoja } from "../hooks/useEntregaDaLoja";
+import { useEtapas } from "../hooks/useEtapas";
 import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import api from "../services/api";
 import { formatarMoeda } from "../utils/formatadores";
+import { ETAPAS_CARRINHO, pendenciasCarrinho } from "../utils/etapasCompra";
 
+const ITENS = 0;
+const ENTREGA = 1;
+const CONTATO = 2;
+
+/**
+ * Carrinho em etapas: itens, entrega, contato e revisão. O botão de pagamento só aparece na
+ * revisão, com todas as etapas completas; a API confere tudo de novo (inclusive o frete).
+ */
 export default function CarrinhoPage() {
   const navigate = useNavigate();
 
@@ -54,27 +68,21 @@ export default function CarrinhoPage() {
     endereco: endereco.escolhido,
   });
 
+  const pendencias = pendenciasCarrinho({ itens: carrinho.itens, modalidade: retirada, frete, contato });
+  const etapas = useEtapas(pendencias);
+
   // Loja que não entrega: a forma de receber volta para a retirada.
   useEffect(() => {
     if (!entregaDisponivel && retirada === "entrega") setRetirada("retirada");
   }, [entregaDisponivel, retirada, setRetirada]);
 
-  /*
-   * Quantidade total de itens.
-   */
   const quantidadeItens = carrinho.itens.reduce(
     (total, item) => total + Number(item.quantidade || 0),
     0
   );
 
-  /*
-   * Nome da loja do carrinho.
-   */
   const nomeLoja = carrinho.itens[0]?.loja_nome || "Loja selecionada";
 
-  /*
-   * Totais.
-   */
   const totalFormatado = formatarMoeda(carrinho.total);
 
   const totalComFrete =
@@ -83,29 +91,11 @@ export default function CarrinhoPage() {
 
   const totalComFreteFormatado = formatarMoeda(totalComFrete);
 
-  /*
-   * Encerra o checkout.
-   */
   async function finalizarPedido() {
     setErro("");
+    if (!etapas.ultima || etapas.pendenteAntes !== -1) return;
 
-    if (!contato.nome.trim()) {
-      setErro("Informe seu nome para contato.");
-      return;
-    }
-
-    if (!contato.telefone.trim()) {
-      setErro("Informe seu telefone para contato.");
-      return;
-    }
-
-    // Só vai para o pagamento com o frete calculado para o endereço mostrado na tela.
     const comEntrega = retirada === "entrega";
-    if (comEntrega && !frete.pronto) {
-      setErro(frete.mensagem || "Informe o endereço de entrega para calcular o frete.");
-      return;
-    }
-
     setFinalizando(true);
 
     try {
@@ -140,12 +130,17 @@ export default function CarrinhoPage() {
     }
   }
 
-  /*
-   * Carrinho vazio.
-   */
   if (!carrinho.itens.length) {
     return <CarrinhoVazio onExplorar={() => navigate("/")} />;
   }
+
+  const resumo = {
+    totalFormatado,
+    totalComFreteFormatado,
+    retirada,
+    frete,
+    quantidadeItens,
+  };
 
   return (
     <div className="bg-[#EBE9E9] min-h-screen flex flex-col">
@@ -157,12 +152,13 @@ export default function CarrinhoPage() {
             nomeLoja={nomeLoja}
           />
 
-          {/* Desktop: itens e dados à esquerda; resumo e pagamento fixos à direita. */}
+          <IndicadorEtapas ref={etapas.topoRef} etapas={ETAPAS_CARRINHO} atual={etapas.atual} aoIr={etapas.irPara} />
+
+          {/* Desktop: a etapa à esquerda; o resumo (e, na revisão, o pagamento) fixo à direita. */}
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
           <div className="min-w-0">
-          {/* ITENS */}
-          <section>
-            <div className="space-y-4">
+          {etapas.atual === ITENS && (
+            <section aria-label="Itens do pedido" className="space-y-4">
               {carrinho.itens.map((item) => (
                 <CarrinhoItem
                   key={item.item_id}
@@ -178,40 +174,76 @@ export default function CarrinhoPage() {
                   }
                 />
               ))}
-            </div>
-          </section>
-
-          <OpcoesRecebimento
-            retirada={retirada}
-            entregaDisponivel={entregaDisponivel}
-            onSelecionar={(opcao) => {
-              setRetirada(opcao);
-              setErro("");
-            }}
-          />
-
-          <DadosContato contato={contato} setContato={setContato} />
-
-          {retirada === "entrega" && (
-            <EnderecoEntrega endereco={endereco} frete={frete} />
+            </section>
           )}
 
+          {etapas.atual === ENTREGA && (
+            <div className="[&>section:first-child]:mt-0">
+              <OpcoesRecebimento
+                retirada={retirada}
+                entregaDisponivel={entregaDisponivel}
+                onSelecionar={setRetirada}
+              />
+
+              {retirada === "entrega" && (
+                <EnderecoEntrega endereco={endereco} frete={frete} />
+              )}
+            </div>
+          )}
+
+          {etapas.atual === CONTATO && (
+            <div className="[&>section]:mt-0">
+              <DadosContato contato={contato} setContato={setContato} />
+            </div>
+          )}
+
+          {etapas.ultima ? (
+            <>
+              {etapas.pendenteAntes !== -1 && (
+                <AvisoEtapaPendente
+                  etapa={ETAPAS_CARRINHO[etapas.pendenteAntes]}
+                  mensagem={pendencias[etapas.pendenteAntes]}
+                  aoIr={() => etapas.irPara(etapas.pendenteAntes)}
+                />
+              )}
+              <RevisaoPedido
+                itens={carrinho.itens}
+                nomeLoja={nomeLoja}
+                retirada={retirada}
+                endereco={endereco.escolhido}
+                frete={frete}
+                contato={contato}
+                aoAlterar={etapas.irPara}
+              />
+            </>
+          ) : (
+            <NavegacaoEtapas
+              etapas={ETAPAS_CARRINHO}
+              atual={etapas.atual}
+              aviso={etapas.aviso}
+              aoContinuar={etapas.continuar}
+              aoVoltar={etapas.voltar}
+            />
+          )}
           </div>
 
-          <div className="lg:sticky lg:top-24 lg:[&>section:first-child]:mt-0">
-          <AvisoPagamento />
+          {etapas.ultima ? (
+            <div className="lg:sticky lg:top-24 lg:[&>section:first-child]:mt-0">
+              <AvisoPagamento />
 
-          <ResumoPedido
-            totalFormatado={totalFormatado}
-            totalComFreteFormatado={totalComFreteFormatado}
-            retirada={retirada}
-            frete={frete}
-            quantidadeItens={quantidadeItens}
-            erro={erro}
-            finalizando={finalizando}
-            onFinalizar={finalizarPedido}
-          />
-          </div>
+              <ResumoPedido
+                {...resumo}
+                erro={erro}
+                finalizando={finalizando}
+                podeFinalizar={etapas.pendenteAntes === -1}
+                onFinalizar={finalizarPedido}
+              />
+            </div>
+          ) : (
+            <div className="hidden lg:block lg:sticky lg:top-24 lg:[&>section:first-child]:mt-0">
+              <ResumoPedido {...resumo} />
+            </div>
+          )}
           </div>
         </div>
       </main>

@@ -12,8 +12,8 @@ function textoDoFrete(retirada, frete) {
 }
 
 /**
- * Totais do pedido, mensagem de erro e botão que leva ao pagamento.
- * frete: resultado de useFreteEntrega. Com entrega, só segue para o pagamento com o frete calculado.
+ * Totais do pedido. Na revisão (com onFinalizar), também a mensagem de erro e o botão que leva ao
+ * pagamento, liberado só quando podeFinalizar. frete: resultado de useFreteEntrega.
  */
 export default function ResumoPedido({
   totalFormatado,
@@ -23,6 +23,7 @@ export default function ResumoPedido({
   quantidadeItens,
   erro,
   finalizando,
+  podeFinalizar,
   onFinalizar,
 }) {
   return (
@@ -72,53 +73,57 @@ export default function ResumoPedido({
         </p>
       </div>
 
-      {erro && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3">
-          <p className="text-sm text-red-700">
-            {erro}
+      {onFinalizar && (
+        <>
+          {erro && (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3">
+              <p className="text-sm text-red-700">
+                {erro}
+              </p>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={finalizando || !podeFinalizar}
+            onClick={onFinalizar}
+            className="
+              mt-5
+              w-full
+              flex
+              items-center
+              justify-center
+              gap-2
+              rounded-xl
+              bg-[#0E5617]
+              text-white
+              py-4
+              px-5
+              font-bold
+              shadow-md
+              hover:bg-[#0b4612]
+              hover:shadow-lg
+              active:scale-[0.99]
+              transition-all
+              disabled:opacity-60
+              disabled:cursor-not-allowed
+            "
+          >
+            {finalizando ? (
+              "Preparando pagamento..."
+            ) : (
+              <>
+                Ir para pagamento
+                <CreditCard className="w-5 h-5" />
+              </>
+            )}
+          </button>
+
+          <p className="mt-3 text-center text-xs text-gray-500">
+            Você será direcionado ao Checkout Seguro do Mercado Pago.
           </p>
-        </div>
+        </>
       )}
-
-      <button
-        type="button"
-        disabled={finalizando || (retirada === "entrega" && !frete.pronto)}
-        onClick={onFinalizar}
-        className="
-          mt-5
-          w-full
-          flex
-          items-center
-          justify-center
-          gap-2
-          rounded-xl
-          bg-[#0E5617]
-          text-white
-          py-4
-          px-5
-          font-bold
-          shadow-md
-          hover:bg-[#0b4612]
-          hover:shadow-lg
-          active:scale-[0.99]
-          transition-all
-          disabled:opacity-60
-          disabled:cursor-not-allowed
-        "
-      >
-        {finalizando ? (
-          "Preparando pagamento..."
-        ) : (
-          <>
-            Ir para pagamento
-            <CreditCard className="w-5 h-5" />
-          </>
-        )}
-      </button>
-
-      <p className="mt-3 text-center text-xs text-gray-500">
-        Você será direcionado ao Checkout Seguro do Mercado Pago.
-      </p>
     </section>
   );
 }

@@ -20,7 +20,20 @@ import { useEnderecoEntrega } from "../hooks/useEnderecoEntrega";
 import { useFreteEntrega } from "../hooks/useFreteEntrega";
 import { dataLocalISO } from "../utils/formatadores";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
+import { IndicadorEtapas } from "../components/compra/IndicadorEtapas";
+import { NavegacaoEtapas } from "../components/compra/NavegacaoEtapas";
+import { AvisoEtapaPendente } from "../components/compra/AvisoEtapaPendente";
+import { useEtapas } from "../hooks/useEtapas";
+import { ETAPAS_AGENDAMENTO, pendenciasAgendamento } from "../utils/etapasCompra";
 
+const PET = 0;
+const DATA_HORARIO = 1;
+const TRANSPORTE = 2;
+
+/**
+ * Agendamento em etapas: pet, data e horário, transporte e revisão. O pagamento só começa na
+ * revisão, com todas as etapas completas; a API confere tudo de novo (horário e valor da busca).
+ */
 export default function Agendamento() {
   const { servicoId, lojaId } = useParams();
   const navigate = useNavigate();
@@ -73,15 +86,8 @@ export default function Agendamento() {
     if (pets.length === 1) setPetSelecionado((atual) => atual || pets[0].id);
   }, [pets]);
 
-  // ==========================================================
-  // VALIDAÇÃO
-  // ==========================================================
-
-  const formularioValido =
-    petSelecionado &&
-    data &&
-    hora &&
-    transporte;
+  const pendencias = pendenciasAgendamento({ pet: petSelecionado, data, hora, transporte, frete });
+  const etapas = useEtapas(pendencias);
 
   // ==========================================================
   // CARREGAR HORÁRIOS
@@ -134,10 +140,8 @@ export default function Agendamento() {
     if (novaData && novaData < dataMinima) {
       setData("");
       setHorariosDisponiveis([]);
-      setErro("Escolha uma data a partir de hoje.");
       return;
     }
-    setErro(null);
     setData(novaData);
     carregarHorarios(novaData);
   }
@@ -157,25 +161,7 @@ export default function Agendamento() {
   // ==========================================================
 
   const handleAgendar = async () => {
-    if (!petSelecionado) {
-      alert("Selecione o pet.");
-      return;
-    }
-
-    if (!data || !hora) {
-      alert("Selecione uma data e um horário.");
-      return;
-    }
-
-    if (!transporte) {
-      alert("Selecione como será realizado o transporte do pet.");
-      return;
-    }
-
-    if (transporte === "com" && !frete.pronto) {
-      alert(frete.mensagem || "Informe o endereço da busca e entrega para calcular o valor.");
-      return;
-    }
+    if (!etapas.ultima || etapas.pendenteAntes !== -1) return;
 
     const buscaEntrega = transporte === "com";
 
@@ -304,9 +290,6 @@ export default function Agendamento() {
     return <AgendamentoErro erro={erro} onVoltar={() => navigate(-1)} />;
   }
 
-  const aguardandoEntrega =
-    transporte === "com" && !frete.pronto;
-
   // Sem Mercado Pago conectado a loja não recebe o pagamento: o agendamento fica bloqueado.
   const recebeOnline = loja?.recebe_online !== false;
 
@@ -338,67 +321,97 @@ export default function Agendamento() {
 
         {!recebeOnline && <AvisoLojaSemPagamento className="mt-4" />}
 
-        <SeletorPet
-          pets={pets}
-          petSelecionado={petSelecionado}
-          setPetSelecionado={setPetSelecionado}
-          onCadastrarPet={() => {
-            setPetParaEditar(null);
-            setShowModalPet(true);
-          }}
-        />
+        <div className="mt-6">
+          <IndicadorEtapas ref={etapas.topoRef} etapas={ETAPAS_AGENDAMENTO} atual={etapas.atual} aoIr={etapas.irPara} />
+        </div>
 
-        <SeletorDataHorario
-          data={data}
-          hora={hora}
-          setHora={setHora}
-          dataMinima={dataMinima}
-          horariosDisponiveis={horariosDisponiveis}
-          carregandoHorarios={carregandoHorarios}
-          onAlterarData={alterarData}
-        />
+        <div className="[&>section:first-child]:mt-0">
+          {etapas.atual === PET && (
+            <SeletorPet
+              pets={pets}
+              petSelecionado={petSelecionado}
+              setPetSelecionado={setPetSelecionado}
+              onCadastrarPet={() => {
+                setPetParaEditar(null);
+                setShowModalPet(true);
+              }}
+            />
+          )}
 
-        <SeletorTransporte
-          buscaDisponivel={Boolean(loja?.entrega_ativa)}
-          transporte={transporte}
-          onSelecionarTransporte={(opcao) => {
-            setTransporte(opcao);
-            setErro(null);
-          }}
-          endereco={endereco}
-          frete={frete}
-        />
+          {etapas.atual === DATA_HORARIO && (
+            <SeletorDataHorario
+              data={data}
+              hora={hora}
+              setHora={setHora}
+              dataMinima={dataMinima}
+              horariosDisponiveis={horariosDisponiveis}
+              carregandoHorarios={carregandoHorarios}
+              onAlterarData={alterarData}
+            />
+          )}
 
-        <CampoObservacoes
-          observacoes={observacoes}
-          setObservacoes={setObservacoes}
-        />
+          {etapas.atual === TRANSPORTE && (
+            <SeletorTransporte
+              buscaDisponivel={Boolean(loja?.entrega_ativa)}
+              transporte={transporte}
+              onSelecionarTransporte={setTransporte}
+              endereco={endereco}
+              frete={frete}
+            />
+          )}
 
-        <ResumoAgendamento
-          pets={pets}
-          petSelecionado={petSelecionado}
-          servico={servico}
-          loja={loja}
-          data={data}
-          hora={hora}
-          transporte={transporte}
-          observacoes={observacoes}
-          precoServico={precoServico}
-          frete={frete}
-          total={total}
-          erro={erro}
-        />
+          {etapas.ultima && (
+            <>
+              {etapas.pendenteAntes !== -1 && (
+                <AvisoEtapaPendente
+                  etapa={ETAPAS_AGENDAMENTO[etapas.pendenteAntes]}
+                  mensagem={pendencias[etapas.pendenteAntes]}
+                  aoIr={() => etapas.irPara(etapas.pendenteAntes)}
+                />
+              )}
 
-        <ConfirmarAgendamento
-          processandoAgendamento={processandoAgendamento}
-          habilitado={
-            formularioValido &&
-            recebeOnline &&
-            !processandoAgendamento &&
-            !aguardandoEntrega
-          }
-          onConfirmar={handleAgendar}
-        />
+              <CampoObservacoes
+                observacoes={observacoes}
+                setObservacoes={setObservacoes}
+              />
+
+              <ResumoAgendamento
+                pets={pets}
+                petSelecionado={petSelecionado}
+                servico={servico}
+                loja={loja}
+                data={data}
+                hora={hora}
+                transporte={transporte}
+                observacoes={observacoes}
+                precoServico={precoServico}
+                frete={frete}
+                total={total}
+                erro={erro}
+              />
+
+              <ConfirmarAgendamento
+                processandoAgendamento={processandoAgendamento}
+                habilitado={
+                  etapas.pendenteAntes === -1 &&
+                  recebeOnline &&
+                  !processandoAgendamento
+                }
+                onConfirmar={handleAgendar}
+              />
+            </>
+          )}
+        </div>
+
+        {!etapas.ultima && (
+          <NavegacaoEtapas
+            etapas={ETAPAS_AGENDAMENTO}
+            atual={etapas.atual}
+            aviso={etapas.aviso}
+            aoContinuar={etapas.continuar}
+            aoVoltar={etapas.voltar}
+          />
+        )}
       </main>
 
       {/* =======================================================
