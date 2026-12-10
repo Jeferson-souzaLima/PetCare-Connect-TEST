@@ -212,6 +212,7 @@ exports.listarServicos = (ids, callback) => {
             s.nome,
             s.preco,
             s.duracao_min,
+            s.imagem,
 
             l.id AS loja_id,
             l.nome_fantasia AS loja_nome,

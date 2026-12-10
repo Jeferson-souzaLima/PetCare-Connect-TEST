@@ -12,6 +12,8 @@ router.get('/minha', authMiddleware, authorizeRoles('lojista'), minhaLojaControl
 router.post('/minha', authMiddleware, authorizeRoles('lojista'), minhaLojaController.criarMinhaLoja);
 router.put('/minha', authMiddleware, authorizeRoles('lojista'), minhaLojaController.atualizarMinhaLoja);
 router.post('/minha/imagem', authMiddleware, authorizeRoles('lojista'), minhaLojaController.carregarMinhaLoja, upload.single('imagem'), minhaLojaController.atualizarImagemMinhaLoja);
+router.post('/minha/capa', authMiddleware, authorizeRoles('lojista'), minhaLojaController.carregarMinhaLoja, upload.single('imagem'), minhaLojaController.atualizarCapaMinhaLoja);
+router.delete('/minha/capa', authMiddleware, authorizeRoles('lojista'), minhaLojaController.carregarMinhaLoja, minhaLojaController.removerCapaMinhaLoja);
 
 // Rotas protegidas
 router.post('/', authMiddleware, authorizeRoles('lojista'), minhaLojaController.criarMinhaLoja);

@@ -133,7 +133,7 @@ exports.listarDaLoja = (lojaId) => consultar(
 exports.listarServicosVigentes = ({ coordenadas, semente, limite }) => {
     const distancia = coordenadas ? distanciaKmSql('l.') : 'NULL';
     return consultar(
-        `SELECT s.id, s.nome, s.descricao, s.preco, s.duracao_min, s.loja_id,
+        `SELECT s.id, s.nome, s.descricao, s.preco, s.duracao_min, s.loja_id, s.imagem,
             l.nome_fantasia AS loja_nome, l.imagem AS loja_imagem,
             ${distancia} AS distancia,
             MAX(i.fim) AS impulsionado_ate
@@ -141,7 +141,7 @@ exports.listarServicosVigentes = ({ coordenadas, semente, limite }) => {
          INNER JOIN servicos s ON s.id = i.servico_id
          INNER JOIN lojas l ON l.id = s.loja_id
          WHERE ${VIGENTE_SQL} AND s.ativo = 1 AND l.ativo = 1
-         GROUP BY s.id, s.nome, s.descricao, s.preco, s.duracao_min, s.loja_id, l.nome_fantasia, l.imagem, l.latitude, l.longitude
+         GROUP BY s.id, s.nome, s.descricao, s.preco, s.duracao_min, s.loja_id, s.imagem, l.nome_fantasia, l.imagem, l.latitude, l.longitude
          ORDER BY (distancia IS NULL), distancia, CRC32(CONCAT(?, ':', s.id)), s.id
          LIMIT ?`,
         [...(coordenadas ? [coordenadas.lat, coordenadas.lng, coordenadas.lat] : []), semente, limite]

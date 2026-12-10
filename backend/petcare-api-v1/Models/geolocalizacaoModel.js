@@ -458,6 +458,7 @@ exports.buscarServicos = (
             s.preco,
             s.duracao_min,
             s.ativo,
+            s.imagem,
 
             l.nome_fantasia AS loja_nome,
             l.imagem AS loja_imagem,

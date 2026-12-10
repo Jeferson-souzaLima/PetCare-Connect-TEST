@@ -12,6 +12,7 @@ const db = require('../db');
 const r2Storage = require('../Services/r2Storage');
 const petsRoutes = require('../Routes/pets');
 const lojasRoutes = require('../Routes/lojas');
+const servicosRoutes = require('../Routes/servicos');
 const tratarErros = require('../middlewares/tratarErros');
 
 /*
@@ -193,4 +194,109 @@ test('imagem da loja vai para o R2 (pasta lojas) e a anterior é apagada', async
     assert.deepEqual(enviados, ['lojas/novo-0.png']);
     assert.deepEqual(removidos, ['lojas/antiga.png']);
     assert.deepEqual(consultas.find((c) => /^UPDATE lojas/.test(c.sql)).values, ['https://img.petcare.test/lojas/novo-0.png', 2, 20]);
+});
+
+/*
+ * Foto do serviço e capa da loja: opcionais, só o dono altera. O dono é conferido antes de
+ * receber o arquivo, então quem não é dono não chega a enviar nada ao R2.
+ */
+const FOTO_SERVICO = 'https://img.petcare.test/servicos/antiga.png';
+
+// Serviço 5 é da loja 2 (lojista), com uma foto já salva.
+function bancoDeServicos(t, { imagem = FOTO_SERVICO } = {}) {
+    return simularBanco(t, db, [
+        [/SELECT \* FROM servicos WHERE id = \?/, (v) => (Number(v[0]) === 5 ? [{ id: 5, loja_id: 2, nome: 'Banho', imagem }] : [])],
+        [/^UPDATE servicos SET imagem/, (v) => ({ affectedRows: v[2] === 2 ? 1 : 0 })],
+        [/^DELETE FROM servicos/, { affectedRows: 1 }]
+    ]);
+}
+
+test('foto do serviço vai para o R2 (pasta servicos), só para o serviço da loja, e a antiga é apagada', async (t) => {
+    const enviados = [], removidos = [];
+    simularR2(t, { enviados, removidos });
+    const consultas = bancoDeServicos(t);
+
+    const r = await comApp('/servicos', servicosRoutes, (b) => enviar(b, 'POST', '/servicos/5/imagem', USUARIOS.lojista, {}, fotoPng));
+
+    assert.equal(r.status, 200);
+    assert.equal(r.body.imagem, 'https://img.petcare.test/servicos/novo-0.png');
+    assert.deepEqual(enviados, ['servicos/novo-0.png']);
+    assert.deepEqual(removidos, ['servicos/antiga.png']);
+    const update = consultas.find((c) => /^UPDATE servicos/.test(c.sql));
+    assert.match(update.sql, /WHERE id = \? AND loja_id = \?/);
+    assert.deepEqual(update.values, ['https://img.petcare.test/servicos/novo-0.png', 5, 2]);
+});
+
+test('foto do serviço de outra loja, inexistente ou com id inválido: recusada sem enviar nada', async (t) => {
+    const enviados = [], removidos = [];
+    simularR2(t, { enviados, removidos });
+    const consultas = bancoDeServicos(t);
+
+    const casos = [
+        [USUARIOS.outroLojista, 'POST', '/servicos/5/imagem', 403],
+        [USUARIOS.outroLojista, 'DELETE', '/servicos/5/imagem', 403],
+        [USUARIOS.lojista, 'POST', '/servicos/99/imagem', 404],
+        [USUARIOS.lojista, 'POST', '/servicos/abc/imagem', 400],
+        [USUARIOS.cliente, 'POST', '/servicos/5/imagem', 403]
+    ];
+    for (const [usuario, metodo, rota, status] of casos) {
+        const r = await comApp('/servicos', servicosRoutes, (b) => enviar(b, metodo, rota, usuario, {}, fotoPng));
+        assert.equal(r.status, status, `${usuario.tipo} ${metodo} ${rota}`);
+    }
+    assert.deepEqual(enviados, []);
+    assert.deepEqual(removidos, []);
+    assert.equal(consultas.some((c) => /^UPDATE/.test(c.sql)), false);
+});
+
+test('foto do serviço: sem arquivo responde 400; remover limpa a coluna e apaga o arquivo', async (t) => {
+    const enviados = [], removidos = [];
+    simularR2(t, { enviados, removidos });
+    const consultas = bancoDeServicos(t);
+
+    const semArquivo = await comApp('/servicos', servicosRoutes, (b) => enviar(b, 'POST', '/servicos/5/imagem', USUARIOS.lojista));
+    assert.equal(semArquivo.status, 400);
+
+    const r = await comApp('/servicos', servicosRoutes, (b) => enviar(b, 'DELETE', '/servicos/5/imagem', USUARIOS.lojista));
+    assert.equal(r.status, 200);
+    assert.equal(r.body.imagem, null);
+    assert.deepEqual(consultas.find((c) => /^UPDATE servicos/.test(c.sql)).values, [null, 5, 2]);
+    assert.deepEqual(removidos, ['servicos/antiga.png']);
+    assert.deepEqual(enviados, []);
+});
+
+test('excluir o serviço apaga a foto dele', async (t) => {
+    const removidos = [];
+    simularR2(t, { enviados: [], removidos });
+    bancoDeServicos(t);
+    const r = await comApp('/servicos', servicosRoutes, (b) => enviar(b, 'DELETE', '/servicos/5', USUARIOS.lojista));
+    assert.equal(r.status, 200);
+    assert.deepEqual(removidos, ['servicos/antiga.png']);
+});
+
+test('capa da loja: envia para o R2 (pasta lojas), troca e remove só na loja do lojista', async (t) => {
+    const enviados = [], removidos = [];
+    simularR2(t, { enviados, removidos });
+    const consultas = simularBanco(t, db, [
+        [/SELECT \* FROM lojas WHERE usuario_id = \?/, [{ id: 2, usuario_id: 20, imagem: 'https://img.petcare.test/lojas/logo.png', capa: 'https://img.petcare.test/lojas/capa-antiga.png' }]],
+        [/^UPDATE lojas SET capa/, { affectedRows: 1 }]
+    ]);
+
+    const r = await comApp('/lojas', lojasRoutes, (b) => enviar(b, 'POST', '/lojas/minha/capa', USUARIOS.lojista, {}, fotoPng));
+    assert.equal(r.status, 200);
+    assert.equal(r.body.capa, 'https://img.petcare.test/lojas/novo-0.png');
+    assert.deepEqual(consultas.find((c) => /^UPDATE lojas SET capa/.test(c.sql)).values, ['https://img.petcare.test/lojas/novo-0.png', 2, 20]);
+    assert.deepEqual(removidos, ['lojas/capa-antiga.png'], 'a logo não é tocada');
+
+    const remover = await comApp('/lojas', lojasRoutes, (b) => enviar(b, 'DELETE', '/lojas/minha/capa', USUARIOS.lojista));
+    assert.equal(remover.status, 200);
+    assert.deepEqual(consultas.filter((c) => /^UPDATE lojas SET capa/.test(c.sql)).at(-1).values, [null, 2, 20]);
+});
+
+test('capa da loja: cliente não envia', async (t) => {
+    const enviados = [];
+    simularR2(t, { enviados, removidos: [] });
+    simularBanco(t, db, []);
+    const r = await comApp('/lojas', lojasRoutes, (b) => enviar(b, 'POST', '/lojas/minha/capa', USUARIOS.cliente, {}, fotoPng));
+    assert.equal(r.status, 403);
+    assert.deepEqual(enviados, []);
 });

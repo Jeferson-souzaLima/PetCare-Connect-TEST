@@ -18,7 +18,7 @@ function assertSoCamposPublicos(sql) {
     for (const campo of CAMPOS_PRIVADOS) {
         assert.equal(colunas.includes(campo), false, `${campo} não deve ser público`);
     }
-    for (const campo of ['id', 'nome_fantasia', 'imagem', 'cidade', 'uf']) {
+    for (const campo of ['id', 'nome_fantasia', 'imagem', 'capa', 'cidade', 'uf']) {
         assert.ok(colunas.includes(campo), `${campo} é usado pelo site`);
     }
 }

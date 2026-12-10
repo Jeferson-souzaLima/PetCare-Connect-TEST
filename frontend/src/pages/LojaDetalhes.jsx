@@ -18,6 +18,7 @@ import { useVisualizacaoRapida } from "../hooks/useVisualizacaoRapida";
 import { AvisoLojaSemPagamento, BotaoIndisponivelOnline } from "../components/loja/AvisoLojaSemPagamento";
 import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
 import { textoSemMarkdown } from "../utils/formatadores";
+import { FotoServico } from "../components/servicos/FotoServico";
 
 export default function LojaDetalhes() {
   const { id } = useParams();
@@ -30,6 +31,7 @@ export default function LojaDetalhes() {
   const [erro, setErro] = useState(null);
 
   const [abaAtiva, setAbaAtiva] = useState("produtos");
+  const [capaFalhou, setCapaFalhou] = useState(false);
   const [itens, setItens] = useState([]);
   const [quantidades, setQuantidades] = useState({});
   const [carregandoItens, setCarregandoItens] = useState(false);
@@ -258,6 +260,8 @@ export default function LojaDetalhes() {
 
   // Sem Mercado Pago conectado a loja aparece, mas não vende nem agenda pelo site.
   const recebeOnline = loja.recebe_online !== false;
+  // Foto de capa (opcional): no topo do cartão, com a logo sobreposta na borda de baixo.
+  const capa = capaFalhou ? "" : getMediaUrl(loja.capa);
 
   return (
     <div className="bg-[#EBE9E9] min-h-screen">
@@ -285,11 +289,19 @@ export default function LojaDetalhes() {
         
         {/* CABEÇALHO DA LOJA */}
         <section className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-b from-green-50 to-white px-5 py-8 md:px-8 md:py-10">
+          {capa && (
+            <img
+              src={capa}
+              alt={`Foto da loja ${loja.nome_fantasia}`}
+              onError={() => setCapaFalhou(true)}
+              className="h-40 w-full object-cover sm:h-52 md:h-64"
+            />
+          )}
+          <div className={capa ? "px-5 pb-8 md:px-8 md:pb-10" : "bg-gradient-to-b from-green-50 to-white px-5 py-8 md:px-8 md:py-10"}>
             <div className="flex flex-col items-center text-center">
 
               {/* LOGO */}
-              <div className="w-24 h-24 md:w-28 md:h-28 rounded-full bg-white border border-gray-200 shadow-sm overflow-hidden flex items-center justify-center">
+              <div className={`relative w-24 h-24 md:w-28 md:h-28 rounded-full bg-white border border-gray-200 shadow-sm overflow-hidden flex items-center justify-center ${capa ? "-mt-12 md:-mt-14 ring-4 ring-white" : ""}`}>
                 <img
                   src={
                     getMediaUrl(loja.imagem, IMAGEM_PADRAO_LOJA)
@@ -659,9 +671,10 @@ export default function LojaDetalhes() {
                       flex-col
                     "
                   >
-                    <div className="w-11 h-11 rounded-xl bg-green-50 flex items-center justify-center">
-                      <CalendarDays className="w-5 h-5 text-[#0E5617]" />
-                    </div>
+                    <FotoServico
+                      servico={{ ...item, loja_imagem: loja.imagem }}
+                      className="-mx-5 -mt-5 aspect-[16/9] rounded-t-2xl border-b border-gray-100"
+                    />
 
                     <button
                       type="button"

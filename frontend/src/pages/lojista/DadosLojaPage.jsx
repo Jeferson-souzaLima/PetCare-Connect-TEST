@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { FaArrowLeft, FaBuilding, FaImage, FaMapMarkerAlt, FaSave } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import { buscarMinhaLoja, salvarMinhaLoja, enviarImagemMinhaLoja } from "../../services/lojaService";
+import { buscarMinhaLoja, salvarMinhaLoja, enviarImagemMinhaLoja, enviarCapaMinhaLoja, removerCapaMinhaLoja } from "../../services/lojaService";
 import RecebimentosMercadoPago from "@/components/perfil/RecebimentosMercadoPago";
 import { ConfiguracaoEntrega } from "@/components/lojista/ConfiguracaoEntrega";
 import { prepararImagem } from "@/utils/prepararImagem";
@@ -123,6 +123,9 @@ export default function DadosLojaPage() {
   const [lojaExiste, setLojaExiste] = useState(false);
   const [imagemAtual, setImagemAtual] = useState("");
   const [imagem, setImagem] = useState(null);
+  const [capaAtual, setCapaAtual] = useState("");
+  const [capa, setCapa] = useState(null);
+  const [removendoCapa, setRemovendoCapa] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -135,6 +138,7 @@ export default function DadosLojaPage() {
     buscarMinhaLoja(token).then((loja) => {
       setForm({ ...initialForm, ...loja });
       setImagemAtual(loja.imagem || "");
+      setCapaAtual(loja.capa || "");
       setLojaExiste(true);
       setLocalizada(loja.latitude != null && loja.longitude != null);
     }).catch((requestError) => {
@@ -235,6 +239,12 @@ export default function DadosLojaPage() {
 
     }
 
+    if (capa) {
+      const capaResult = await enviarCapaMinhaLoja(await prepararImagem(capa));
+      setCapaAtual(capaResult.capa);
+      setCapa(null);
+    }
+
     setSucesso(
       result.mensagem ||
       "Dados da loja salvos com sucesso."
@@ -254,6 +264,23 @@ export default function DadosLojaPage() {
   }
 
 };
+
+  // Tira a capa na hora: a página da loja volta ao fundo verde.
+  const removerCapa = async () => {
+    if (!window.confirm("Remover a foto de capa da loja?")) return;
+    setErro("");
+    setSucesso("");
+    setRemovendoCapa(true);
+    try {
+      await removerCapaMinhaLoja();
+      setCapaAtual("");
+      setSucesso("Foto de capa removida.");
+    } catch (requestError) {
+      setErro(requestError.response?.data?.mensagem || "Não foi possível remover a foto de capa.");
+    } finally {
+      setRemovendoCapa(false);
+    }
+  };
 
   if (carregando) return <p className="mt-10 text-center text-gray-600">Carregando dados da loja...</p>;
 
@@ -351,8 +378,22 @@ export default function DadosLojaPage() {
         <ConfiguracaoEntrega form={form} setForm={setForm} localizada={localizada} />
       </Section>
       
-      <Section icon={<FaImage />} title="Imagem da loja">
-       <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center">{imagemAtual ? <img src={getMediaUrl(imagemAtual)} alt="Logo da loja" className="h-24 w-24 rounded-2xl object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-green-100 text-3xl text-green-900"><FaBuilding /></div>}<div><input type="file" accept="image/*" onChange={(event) => setImagem(event.target.files?.[0] || null)} className="block text-sm text-gray-600" /><p className="mt-2 text-xs text-gray-500">Foto ou logo (fotos grandes ou em outros formatos são convertidas para JPG). A imagem é enviada ao salvar.</p></div></div></Section>
+      <Section icon={<FaImage />} title="Imagens da loja">
+       <p className="mt-5 text-sm font-semibold text-gray-700">Logo</p>
+       <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">{imagemAtual ? <img src={getMediaUrl(imagemAtual)} alt="Logo da loja" className="h-24 w-24 rounded-2xl object-cover" /> : <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-green-100 text-3xl text-green-900"><FaBuilding /></div>}<div><input type="file" accept="image/*" onChange={(event) => setImagem(event.target.files?.[0] || null)} className="block text-sm text-gray-600" /><p className="mt-2 text-xs text-gray-500">Foto ou logo (fotos grandes ou em outros formatos são convertidas para JPG). A imagem é enviada ao salvar.</p></div></div>
+       <p className="mt-6 text-sm font-semibold text-gray-700">Foto de capa (opcional)</p>
+       <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
+         {capaAtual ? <img src={getMediaUrl(capaAtual)} alt="Foto de capa da loja" className="aspect-[3/1] w-full max-w-xs rounded-2xl object-cover" /> : <div className="flex aspect-[3/1] w-full max-w-xs items-center justify-center rounded-2xl bg-green-100 text-3xl text-green-900"><FaImage /></div>}
+         <div>
+           <input type="file" accept="image/*" onChange={(event) => setCapa(event.target.files?.[0] || null)} className="block text-sm text-gray-600" />
+           <p className="mt-2 text-xs text-gray-500">Aparece no topo da página da sua loja, atrás da logo. Use uma foto larga da fachada ou do espaço. É enviada ao salvar.</p>
+           {capaAtual && !capa && (
+             <button type="button" onClick={removerCapa} disabled={removendoCapa} className="mt-2 text-sm font-semibold text-red-700 hover:underline disabled:opacity-60">
+               {removendoCapa ? "Removendo..." : "Remover foto de capa"}
+             </button>
+           )}
+         </div>
+       </div></Section>
       
       <button type="submit" disabled={salvando} className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-900 py-3 font-semibold text-white transition hover:bg-green-800 disabled:opacity-60"><FaSave /> {salvando ? "Salvando..." : "Salvar dados da loja"}</button>
     </form>

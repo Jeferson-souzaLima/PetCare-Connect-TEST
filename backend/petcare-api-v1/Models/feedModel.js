@@ -32,11 +32,11 @@ const FAIXA_SQL = `CASE WHEN lf.distancia IS NULL THEN ${FAIXA_SEM_DISTANCIA} ${
 function montarConsulta(comLocalizacao) {
     return `
         WITH itens AS (
-            SELECT 'produto' AS tipo, p.id, p.loja_id, p.nome, ${camposPrecoSql('p.')}, p.estoque, NULL AS duracao_min
+            SELECT 'produto' AS tipo, p.id, p.loja_id, p.nome, ${camposPrecoSql('p.')}, p.estoque, NULL AS duracao_min, NULL AS imagem_servico
             FROM produtos p
             WHERE ${produtoNaVitrineSql('p.')}
             UNION ALL
-            SELECT 'servico' AS tipo, s.id, s.loja_id, s.nome, s.preco, NULL AS preco_original, NULL AS estoque, s.duracao_min
+            SELECT 'servico' AS tipo, s.id, s.loja_id, s.nome, s.preco, NULL AS preco_original, NULL AS estoque, s.duracao_min, s.imagem AS imagem_servico
             FROM servicos s
             WHERE s.ativo = 1
         ),
@@ -83,7 +83,7 @@ function montarConsulta(comLocalizacao) {
                 WHERE pi.produto_id = n.id
                 ORDER BY pi.principal DESC, pi.id ASC
                 LIMIT 1
-            ) END AS imagem
+            ) ELSE n.imagem_servico END AS imagem
         FROM numerados n
         WHERE n.posicao > ? AND n.posicao <= ?
         ORDER BY n.posicao
@@ -113,7 +113,7 @@ function paraItemDoFeed(linha) {
             loja: { id: linha.loja_id, nome: linha.loja_nome, logo: linha.loja_imagem }
         };
     }
-    return { ...comum, duracao_min: linha.duracao_min, loja_nome: linha.loja_nome, loja_imagem: linha.loja_imagem };
+    return { ...comum, duracao_min: linha.duracao_min, imagem: linha.imagem, loja_nome: linha.loja_nome, loja_imagem: linha.loja_imagem };
 }
 
 /** Uma página do feed. coordenadas: { lat, lng } ou null (sem localização escolhida). */

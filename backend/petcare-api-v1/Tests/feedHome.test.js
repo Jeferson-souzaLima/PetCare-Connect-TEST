@@ -7,7 +7,7 @@ const feedRoutes = require('../Routes/feed');
 
 const LINHAS = [
     { tipo: 'produto', id: 40, loja_id: 8, nome: 'Ração', preco: '49.90', estoque: 3, duracao_min: null, loja_nome: 'Pet A', loja_imagem: 'a.webp', distancia: 0.04, faixa: 0, total: 3, imagem: 'p40.webp' },
-    { tipo: 'servico', id: 5, loja_id: 9, nome: 'Banho', preco: '60.00', estoque: null, duracao_min: 45, loja_nome: 'Pet B', loja_imagem: null, distancia: 12.345, faixa: 3, total: 3, imagem: null }
+    { tipo: 'servico', id: 5, loja_id: 9, nome: 'Banho', preco: '60.00', estoque: null, duracao_min: 45, loja_nome: 'Pet B', loja_imagem: null, distancia: 12.345, faixa: 3, total: 3, imagem: 's5.webp' }
 ];
 
 const feed = (rota) => comServidor('/feed', feedRoutes, (b) => pedir(b, 'GET', rota));
@@ -27,6 +27,7 @@ test('GET /feed é público e devolve produtos e serviços no formato dos cards'
     assert.equal(servico.loja_nome, 'Pet B');
     assert.equal(servico.distancia, 12.3);
     assert.equal(servico.perto, false, 'além do raio padrão');
+    assert.equal(servico.imagem, 's5.webp', 'foto própria do serviço');
 });
 
 test('GET /feed sem localização não calcula distância; com localização usa as coordenadas', async (t) => {

@@ -1,5 +1,7 @@
 const Servicos = require('../Models/servicosModel');
-const { responderErroInterno } = require('../utils/erroInterno');
+const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
+const { trocarImagem, removerImagemDoRegistro } = require('../Services/imagensCatalogoService');
+const { removerImagem } = require('../utils/imagens');
 const { filtrosServicos } = require('../utils/filtrosCatalogo');
 const { validarServico } = require('../utils/validarCatalogo');
 
@@ -163,8 +165,10 @@ exports.deletarServico = (req, res) => {
             });
         }
 
-        Servicos.delete(servicoId, (err) => {
+        Servicos.delete(servicoId, async (err) => {
             if (err) return responderErroInterno(res, err, "servicosController.deletarServico");
+
+            await removerImagem(servico.imagem);
 
             res.json({ message: "Serviço deletado com sucesso!" });
         });
@@ -185,4 +189,54 @@ exports.listarMeusServicos = (req, res) => {
         if (err) return responderErroInterno(res, err, "servicosController.listarMeusServicos");
         res.json(results);
     });
+};
+
+// ===============================
+// FOTO DO SERVIÇO (SÓ DONO)
+// ===============================
+
+/** Carrega o serviço da rota em req.servico, só se for da loja do lojista logado. */
+exports.carregarMeuServico = (req, res, next) => {
+    const servicoId = Number(req.params.id);
+    const lojaId = req.usuario.loja_id;
+
+    if (!Number.isInteger(servicoId) || servicoId < 1) {
+        return res.status(400).json({ mensagem: 'Serviço inválido.' });
+    }
+    if (!lojaId) {
+        return res.status(403).json({ mensagem: 'Loja não identificada.' });
+    }
+
+    Servicos.getById(servicoId, (err, servico) => {
+        if (err) return responderErroInterno(res, err, 'servicosController.carregarMeuServico');
+        if (!servico) return res.status(404).json({ mensagem: 'Serviço não encontrado.' });
+        if (servico.loja_id !== lojaId) {
+            return res.status(403).json({ mensagem: 'Você não pode alterar este serviço.' });
+        }
+        req.servico = servico;
+        return next();
+    });
+};
+
+exports.atualizarImagemServico = async (req, res) => {
+    try {
+        const imagem = await trocarImagem('servico', {
+            id: req.servico.id,
+            imagemAtual: req.servico.imagem,
+            arquivo: req.file,
+            donoId: req.servico.loja_id
+        });
+        return res.json({ mensagem: 'Foto do serviço atualizada.', imagem });
+    } catch (erro) {
+        return responderErroDoServico(res, erro, 'servicosController.atualizarImagemServico', 'Não foi possível enviar a foto.');
+    }
+};
+
+exports.removerImagemServico = async (req, res) => {
+    try {
+        await removerImagemDoRegistro('servico', { id: req.servico.id, imagemAtual: req.servico.imagem, donoId: req.servico.loja_id });
+        return res.json({ mensagem: 'Foto do serviço removida.', imagem: null });
+    } catch (erro) {
+        return responderErroDoServico(res, erro, 'servicosController.removerImagemServico', 'Não foi possível remover a foto.');
+    }
 };
