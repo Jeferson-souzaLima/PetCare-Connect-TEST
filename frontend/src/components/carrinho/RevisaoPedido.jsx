@@ -8,9 +8,10 @@ import { formatarMoeda } from "../../utils/formatadores";
 
 /**
  * Última etapa do carrinho: tudo o que vai para o pedido, em leitura, com "Alterar" levando
- * à etapa de cada parte (aoAlterar recebe o índice da etapa).
+ * à etapa de cada parte (aoAlterar recebe o índice da etapa). children: os totais e o pagamento,
+ * no mesmo card.
  */
-export default function RevisaoPedido({ itens, nomeLoja, retirada, endereco, frete, contato, aoAlterar }) {
+export default function RevisaoPedido({ itens, nomeLoja, retirada, endereco, frete, contato, aoAlterar, children }) {
   return (
     <section className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
       <CabecalhoSecao icon={ClipboardCheck} titulo="Confira seu pedido" descricao="Revise tudo antes de ir para o pagamento." className="mb-4" />
@@ -47,6 +48,8 @@ export default function RevisaoPedido({ itens, nomeLoja, retirada, endereco, fre
         <p className="text-sm text-gray-800">{contato.nome}</p>
         <p className="text-sm text-gray-600">{contato.telefone}</p>
       </BlocoRevisao>
+
+      {children}
     </section>
   );
 }
