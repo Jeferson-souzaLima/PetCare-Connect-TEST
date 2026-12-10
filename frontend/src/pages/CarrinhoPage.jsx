@@ -10,7 +10,6 @@ import CabecalhoCarrinho from "../components/carrinho/CabecalhoCarrinho";
 import OpcoesRecebimento from "../components/carrinho/OpcoesRecebimento";
 import DadosContato from "../components/carrinho/DadosContato";
 import EnderecoEntrega from "../components/carrinho/EnderecoEntrega";
-import AvisoPagamento from "../components/carrinho/AvisoPagamento";
 import ResumoPedido from "../components/carrinho/ResumoPedido";
 import RevisaoPedido from "../components/carrinho/RevisaoPedido";
 import { IndicadorEtapas } from "../components/compra/IndicadorEtapas";
@@ -154,8 +153,8 @@ export default function CarrinhoPage() {
 
           <IndicadorEtapas ref={etapas.topoRef} etapas={ETAPAS_CARRINHO} atual={etapas.atual} aoIr={etapas.irPara} />
 
-          {/* Desktop: a etapa à esquerda; o resumo (e, na revisão, o pagamento) fixo à direita. */}
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
+          {/* Desktop: a etapa à esquerda e o resumo fixo à direita; a revisão é um card só, com o pagamento. */}
+          <div className={etapas.ultima ? "max-w-2xl" : "lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8"}>
           <div className="min-w-0">
           {etapas.atual === ITENS && (
             <section aria-label="Itens do pedido" className="space-y-4">
@@ -214,7 +213,16 @@ export default function CarrinhoPage() {
                 frete={frete}
                 contato={contato}
                 aoAlterar={etapas.irPara}
-              />
+              >
+                <ResumoPedido
+                  {...resumo}
+                  embutido
+                  erro={erro}
+                  finalizando={finalizando}
+                  podeFinalizar={etapas.pendenteAntes === -1}
+                  onFinalizar={finalizarPedido}
+                />
+              </RevisaoPedido>
             </>
           ) : (
             <NavegacaoEtapas
@@ -227,19 +235,7 @@ export default function CarrinhoPage() {
           )}
           </div>
 
-          {etapas.ultima ? (
-            <div className="lg:sticky lg:top-24 lg:[&>section:first-child]:mt-0">
-              <AvisoPagamento />
-
-              <ResumoPedido
-                {...resumo}
-                erro={erro}
-                finalizando={finalizando}
-                podeFinalizar={etapas.pendenteAntes === -1}
-                onFinalizar={finalizarPedido}
-              />
-            </div>
-          ) : (
+          {!etapas.ultima && (
             <div className="hidden lg:block lg:sticky lg:top-24 lg:[&>section:first-child]:mt-0">
               <ResumoPedido {...resumo} />
             </div>

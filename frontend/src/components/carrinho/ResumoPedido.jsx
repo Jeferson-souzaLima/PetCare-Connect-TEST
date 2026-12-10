@@ -12,8 +12,9 @@ function textoDoFrete(retirada, frete) {
 }
 
 /**
- * Totais do pedido. Na revisão (com onFinalizar), também a mensagem de erro e o botão que leva ao
- * pagamento, liberado só quando podeFinalizar. frete: resultado de useFreteEntrega.
+ * Totais do pedido. Na revisão (com onFinalizar), também a mensagem de erro, o botão que leva ao
+ * pagamento (liberado só quando podeFinalizar) e o aviso do Mercado Pago embaixo dele.
+ * embutido: dentro do card da revisão (sem card próprio). frete: resultado de useFreteEntrega.
  */
 export default function ResumoPedido({
   totalFormatado,
@@ -25,12 +26,16 @@ export default function ResumoPedido({
   finalizando,
   podeFinalizar,
   onFinalizar,
+  embutido = false,
 }) {
+  const Quadro = embutido ? "div" : "section";
   return (
-    <section className="mt-8 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-      <h2 className="text-lg font-bold text-gray-800 mb-4">
-        Resumo do pedido
-      </h2>
+    <Quadro className={embutido ? "border-t border-gray-100 pt-4" : "mt-8 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm"}>
+      {!embutido && (
+        <h2 className="text-lg font-bold text-gray-800 mb-4">
+          Resumo do pedido
+        </h2>
+      )}
 
       <div className="space-y-2 text-sm">
         <div className="flex items-center justify-between gap-4">
@@ -120,10 +125,10 @@ export default function ResumoPedido({
           </button>
 
           <p className="mt-3 text-center text-xs text-gray-500">
-            Você será direcionado ao Checkout Seguro do Mercado Pago.
+            Você escolherá <strong>Pix ou cartão</strong> com segurança no Checkout do Mercado Pago.
           </p>
         </>
       )}
-    </section>
+    </Quadro>
   );
 }
