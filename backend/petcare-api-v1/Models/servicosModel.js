@@ -15,6 +15,7 @@ exports.getAll = (callback) => {
             s.preco,
             s.duracao_min,
             s.ativo,
+            s.imagem,
 
             l.nome_fantasia AS loja_nome,
             l.imagem AS loja_imagem
@@ -48,7 +49,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
 
         const total = Number(countResults[0].total);
         const sql = `
-            SELECT s.id, s.loja_id, s.nome, s.descricao, s.preco, s.duracao_min, s.ativo,
+            SELECT s.id, s.loja_id, s.nome, s.descricao, s.preco, s.duracao_min, s.ativo, s.imagem,
                    l.nome_fantasia AS loja_nome, l.imagem AS loja_imagem
             FROM servicos s
             INNER JOIN lojas l ON l.id = s.loja_id
@@ -154,6 +155,7 @@ exports.buscarServicos = (
         s.preco,
         s.duracao_min,
         s.ativo,
+        s.imagem,
 
         l.nome_fantasia AS loja_nome,
         l.imagem AS loja_imagem,

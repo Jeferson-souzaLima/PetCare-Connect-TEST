@@ -1,33 +1,34 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import api from "@/services/api";
+import { enviarFotoServico, removerFotoServico } from "@/services/servicoService";
 import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
 import { formatarData } from "@/utils/formatadores";
 import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
-import { imagemPadraoServico } from "@/utils/servicos";
+import { prepararImagem } from "@/utils/prepararImagem";
 import { CAMPO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
+import { CampoFotoServico } from "@/components/lojista/catalogo/CampoFotoServico";
+import { FotoServico } from "@/components/servicos/FotoServico";
 import { useAuth } from "../../hooks/useAuth";
 
 const ILUSTRACAO_SERVICOS = "/midia/site/home/categoria-servicos.webp";
 
-/** Foto padrão do tipo do serviço (banho, tosa, vacina...); sem tipo, a ilustração de serviços. */
-function ImagemServico({ nome }) {
-  const foto = imagemPadraoServico(nome);
-  return foto ? (
-    <img src={foto.celular} alt="" loading="lazy" className={`h-24 w-24 shrink-0 rounded-xl object-cover ${foto.foco}`} />
-  ) : (
-    <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-pc-verde-100">
-      <img src={ILUSTRACAO_SERVICOS} alt="" className="h-16 w-16 object-contain" />
-    </span>
-  );
+/** Mensagem da API ("mensagem" ou "message") ou do preparo da imagem. */
+function mensagemDoErro(erro, padrao) {
+  return erro?.response?.data?.mensagem || erro?.response?.data?.message || erro?.message || padrao;
 }
 
 export default function ServicosLojistaPage() {
   const { usuario } = useAuth();
+  // Logo da loja (carregada pelo layout do lojista): é o que aparece no serviço sem foto.
+  const logo = useOutletContext()?.loja?.imagem;
   const [busca, setBusca] = useState("");
+  const [arquivoFoto, setArquivoFoto] = useState(null);
+  const [removendoFoto, setRemovendoFoto] = useState(false);
 
   const [servicos, setServicos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -69,6 +70,7 @@ export default function ServicosLojistaPage() {
   // ===============================
   const abrirNovo = () => {
     setServicoEditando(null);
+    setArquivoFoto(null);
     setForm({
       nome: "",
       descricao: "",
@@ -81,6 +83,7 @@ export default function ServicosLojistaPage() {
 
   const editarServico = (servico) => {
     setServicoEditando(servico);
+    setArquivoFoto(null);
     setForm(servico);
     setShowModal(true);
   };
@@ -94,19 +97,50 @@ export default function ServicosLojistaPage() {
 
     setSalvando(true);
     try {
+      // Prepara a foto antes de salvar: se ela não puder ser usada, nada é criado.
+      const foto = arquivoFoto && (await prepararImagem(arquivoFoto));
+
+      let servicoId = servicoEditando?.id;
       if (servicoEditando) {
-        await api.put(`/servicos/${servicoEditando.id}`, form);
+        await api.put(`/servicos/${servicoId}`, form);
       } else {
-        await api.post("/servicos", form);
+        const res = await api.post("/servicos", form);
+        servicoId = res.data.id;
+      }
+
+      if (foto) {
+        try {
+          await enviarFotoServico(servicoId, foto);
+        } catch (erroFoto) {
+          // O serviço já foi salvo: a tela passa a editá-lo, para tentar só a foto de novo sem duplicar.
+          if (!servicoEditando) setServicoEditando({ ...form, id: servicoId, imagem: null });
+          carregarServicos();
+          alert(`Serviço salvo, mas a foto não foi enviada: ${mensagemDoErro(erroFoto, "tente de novo.")} Escolha a foto e salve de novo.`);
+          return;
+        }
       }
 
       setShowModal(false);
       carregarServicos();
     } catch (erro) {
-      // A API de serviços responde em "message"; as demais, em "mensagem".
-      alert(erro.response?.data?.message || erro.response?.data?.mensagem || "Erro ao salvar serviço.");
+      alert(mensagemDoErro(erro, "Erro ao salvar serviço."));
     } finally {
       setSalvando(false);
+    }
+  };
+
+  // Tira a foto na hora: o serviço passa a mostrar a logo da loja.
+  const removerFoto = async () => {
+    if (!window.confirm("Remover a foto deste serviço? Os clientes passam a ver a logo da loja.")) return;
+    setRemovendoFoto(true);
+    try {
+      await removerFotoServico(servicoEditando.id);
+      setServicoEditando((atual) => ({ ...atual, imagem: null }));
+      carregarServicos();
+    } catch (erro) {
+      alert(mensagemDoErro(erro, "Não foi possível remover a foto."));
+    } finally {
+      setRemovendoFoto(false);
     }
   };
 
@@ -156,7 +190,7 @@ export default function ServicosLojistaPage() {
           <CartaoItemCatalogo
             key={servico.id}
             item={servico}
-            imagem={<ImagemServico nome={servico.nome} />}
+            imagem={<FotoServico key={servico.imagem ?? "logo"} servico={{ ...servico, loja_imagem: logo }} className="h-24 w-24 shrink-0 rounded-xl border border-gray-200" />}
             detalhe={`${servico.duracao_min} min`}
             selo={seloDoItem(servico)}
             destaque={<SeloImpulsionado ate={impulsionados[servico.id]} />}
@@ -183,7 +217,7 @@ export default function ServicosLojistaPage() {
       {/* MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex justify-center items-center p-4">
-          <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-lg">
+          <div className="bg-white p-6 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-lg">
             <h2 className="text-xl font-bold mb-4 text-green-900">
               {servicoEditando ? "Editar Serviço" : "Novo Serviço"}
             </h2>
@@ -252,6 +286,15 @@ export default function ServicosLojistaPage() {
                   rows={3}
                 />
               </label>
+
+              <CampoFotoServico
+                servico={servicoEditando}
+                logo={logo}
+                arquivo={arquivoFoto}
+                aoEscolher={setArquivoFoto}
+                aoRemover={removerFoto}
+                removendo={removendoFoto}
+              />
 
               <div className="flex justify-end gap-3">
                 <button

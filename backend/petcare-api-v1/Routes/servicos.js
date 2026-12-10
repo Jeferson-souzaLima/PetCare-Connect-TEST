@@ -3,6 +3,7 @@ const router = express.Router();
 const servicosController = require('../Controllers/servicosController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
+const upload = require('../middlewares/uploadMiddleware');
 
 //
 // ===============================
@@ -37,6 +38,10 @@ router.delete(
     authorizeRoles('lojista'),
     servicosController.deletarServico
 );
+
+// Foto do serviço (campo "imagem": JPEG ou PNG, até 5 MB). O dono é conferido antes de receber o arquivo.
+router.post('/:id/imagem', authMiddleware, authorizeRoles('lojista'), servicosController.carregarMeuServico, upload.single('imagem'), servicosController.atualizarImagemServico);
+router.delete('/:id/imagem', authMiddleware, authorizeRoles('lojista'), servicosController.carregarMeuServico, servicosController.removerImagemServico);
 
 //
 // ===============================

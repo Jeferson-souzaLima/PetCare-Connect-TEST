@@ -6,7 +6,7 @@ const { entregaDisponivelSql } = require('../utils/entregaLoja');
  * razão social, telefone, coordenadas e o status interno (ativo).
  */
 const CAMPOS_PUBLICOS = `
-    id, nome_fantasia, descricao, imagem, endereco, cep, cidade, uf,
+    id, nome_fantasia, descricao, imagem, capa, endereco, cep, cidade, uf,
     ${entregaDisponivelSql()} AS entrega_ativa, taxa_entrega_fixa, taxa_entrega_por_km, raio_entrega_km
 `;
 

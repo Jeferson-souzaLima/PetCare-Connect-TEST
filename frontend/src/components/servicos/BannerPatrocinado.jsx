@@ -1,13 +1,9 @@
-import { useState } from "react";
 import { Clock } from "lucide-react";
 import { MolduraPatrocinado } from "@/components/cards/MolduraPatrocinado";
-import { ImagemSite } from "@/components/ui/ImagemSite";
-import { imagemPadraoServico } from "@/utils/servicos";
+import { FotoServico } from "./FotoServico";
 
-/** Banner do serviço impulsionado (pago pela loja): "duração • loja" e a foto do tipo do serviço com o "Agendar". */
+/** Banner do serviço impulsionado (pago pela loja): "duração • loja" e a foto do serviço (ou a logo da loja) com o "Agendar". */
 export function BannerPatrocinado({ servico }) {
-  const foto = imagemPadraoServico(servico.nome);
-  const [fotoFalhou, setFotoFalhou] = useState(false);
   const detalhes = [servico.duracao_min > 0 ? `${servico.duracao_min} min` : null, servico.loja_nome].filter(Boolean).join(" • ");
 
   return (
@@ -24,17 +20,11 @@ export function BannerPatrocinado({ servico }) {
         )
       }
       foto={
-        foto && !fotoFalhou ? (
-          <ImagemSite
-            celular={foto.celular}
-            desktop={foto.desktop}
-            larguras={[720, 1200]}
-            sizes="(min-width: 768px) 40vw, 45vw"
-            alt={foto.alt}
-            aoFalhar={() => setFotoFalhou(true)}
-            className={`absolute inset-0 h-full w-full object-cover ${foto.foco} [mask-image:linear-gradient(to_right,transparent,black_25%)]`}
-          />
-        ) : null
+        <FotoServico
+          servico={servico}
+          className="absolute inset-0 !bg-transparent"
+          classeFoto="[mask-image:linear-gradient(to_right,transparent,black_25%)]"
+        />
       }
     />
   );

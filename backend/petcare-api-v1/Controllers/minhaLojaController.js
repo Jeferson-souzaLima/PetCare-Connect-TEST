@@ -2,7 +2,7 @@ const db = require('../db');
 const { buscarCoordenadas } = require("../Services/geocodingService");
 
 const { validarDadosLoja: validarDados } = require("../utils/validacaoLoja");
-const { trocarImagemDaLoja } = require("../Services/imagensCatalogoService");
+const { trocarImagemDaLoja, trocarImagem, removerImagemDoRegistro } = require("../Services/imagensCatalogoService");
 const { responderErroInterno, responderErroDoServico } = require("../utils/erroInterno");
 
 function buscarPorUsuario(usuarioId, callback) {
@@ -163,5 +163,24 @@ exports.atualizarImagemMinhaLoja = async (req, res) => {
         return res.json({ mensagem: 'Imagem da loja atualizada com sucesso.', imagem });
     } catch (erro) {
         return responderErroDoServico(res, erro, 'minhaLojaController.atualizarImagemMinhaLoja', 'Não foi possível enviar a imagem.');
+    }
+};
+
+/** Foto de capa da loja (topo da página da loja). */
+exports.atualizarCapaMinhaLoja = async (req, res) => {
+    try {
+        const capa = await trocarImagem('capa', { id: req.loja.id, imagemAtual: req.loja.capa, arquivo: req.file, donoId: req.usuario.id });
+        return res.json({ mensagem: 'Foto de capa atualizada.', capa });
+    } catch (erro) {
+        return responderErroDoServico(res, erro, 'minhaLojaController.atualizarCapaMinhaLoja', 'Não foi possível enviar a foto de capa.');
+    }
+};
+
+exports.removerCapaMinhaLoja = async (req, res) => {
+    try {
+        await removerImagemDoRegistro('capa', { id: req.loja.id, imagemAtual: req.loja.capa, donoId: req.usuario.id });
+        return res.json({ mensagem: 'Foto de capa removida.', capa: null });
+    } catch (erro) {
+        return responderErroDoServico(res, erro, 'minhaLojaController.removerCapaMinhaLoja', 'Não foi possível remover a foto de capa.');
     }
 };

@@ -5,7 +5,7 @@ const { registrarErroInterno } = require('../utils/erroInterno');
 const { consultar } = require('../utils/transacao');
 
 /*
- * Envio de imagens do catálogo (produtos e logo da loja), usado pelo lojista
+ * Envio de imagens do catálogo (produtos, logo e capa da loja, foto do serviço), usado pelo lojista
  * e pelo administrador. Quem chama já validou quem pode alterar o registro.
  */
 
@@ -56,33 +56,53 @@ async function adicionarImagensAoProduto(produtoId, arquivos) {
     return imagens;
 }
 
-/**
- * Troca a imagem (logo) da loja. Com usuarioId, só altera se a loja for dele.
- * A imagem anterior só é apagada depois que a nova foi salva.
+/*
+ * Imagens de um registro só (uma coluna com a URL). Tabela e coluna vêm só desta lista, nunca da
+ * requisição. dono: coluna que liga o registro a quem pode alterá-lo (usuário da loja ou loja do serviço).
  */
-async function trocarImagemDaLoja({ lojaId, imagemAtual, arquivo, usuarioId = null }) {
+const IMAGENS = {
+    logo: { tabela: 'lojas', coluna: 'imagem', pasta: 'lojas', dono: 'usuario_id', naoAchou: 'Loja não encontrada.' },
+    capa: { tabela: 'lojas', coluna: 'capa', pasta: 'lojas', dono: 'usuario_id', naoAchou: 'Loja não encontrada.' },
+    servico: { tabela: 'servicos', coluna: 'imagem', pasta: 'servicos', dono: 'loja_id', naoAchou: 'Serviço não encontrado.' }
+};
+
+/** Grava a nova URL (ou null) no registro. Com donoId, só altera se o registro for dele. */
+async function gravarImagem({ tabela, coluna, dono, naoAchou }, id, valor, donoId) {
+    const condicaoDono = donoId === null ? '' : ` AND ${dono} = ?`;
+    const valores = donoId === null ? [valor, id] : [valor, id, donoId];
+    const resultado = await consultar(`UPDATE ${tabela} SET ${coluna} = ? WHERE id = ?${condicaoDono}`, valores);
+    if (!resultado.affectedRows) throw erroComStatus(404, naoAchou);
+}
+
+/**
+ * Troca a imagem do registro (tipo: 'logo' | 'capa' | 'servico'). A anterior só é apagada
+ * depois que a nova foi salva; se a gravação falhar, a nova é apagada.
+ */
+async function trocarImagem(tipo, { id, imagemAtual, arquivo, donoId = null }) {
     if (!arquivo) throw erroComStatus(400, 'Selecione uma imagem para enviar.');
+    const campo = IMAGENS[tipo];
+    const imagem = await enviarImagem(arquivo, campo.pasta);
 
-    const imagem = await enviarImagem(arquivo, 'lojas');
-
-    const condicaoDono = usuarioId === null ? '' : ' AND usuario_id = ?';
-    const valores = usuarioId === null ? [imagem, lojaId] : [imagem, lojaId, usuarioId];
-
-    let resultado;
     try {
-        resultado = await consultar(`UPDATE lojas SET imagem = ? WHERE id = ?${condicaoDono}`, valores);
+        await gravarImagem(campo, id, imagem, donoId);
     } catch (erro) {
         await removerImagem(imagem);
         throw erro;
-    }
-
-    if (!resultado.affectedRows) {
-        await removerImagem(imagem);
-        throw erroComStatus(404, 'Loja não encontrada.');
     }
 
     await removerImagem(imagemAtual);
     return imagem;
 }
 
-module.exports = { adicionarImagensAoProduto, trocarImagemDaLoja };
+/** Tira a imagem do registro e apaga o arquivo. */
+async function removerImagemDoRegistro(tipo, { id, imagemAtual, donoId = null }) {
+    await gravarImagem(IMAGENS[tipo], id, null, donoId);
+    await removerImagem(imagemAtual);
+}
+
+/** Troca a logo da loja. Com usuarioId, só altera se a loja for dele. */
+function trocarImagemDaLoja({ lojaId, imagemAtual, arquivo, usuarioId = null }) {
+    return trocarImagem('logo', { id: lojaId, imagemAtual, arquivo, donoId: usuarioId });
+}
+
+module.exports = { adicionarImagensAoProduto, trocarImagemDaLoja, trocarImagem, removerImagemDoRegistro };

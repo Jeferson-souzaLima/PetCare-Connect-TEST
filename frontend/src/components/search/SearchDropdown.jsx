@@ -2,6 +2,7 @@ import { getMediaUrl, IMAGEM_PADRAO_LOJA, IMAGEM_PADRAO_PRODUTO } from "@/servic
 import { Package, Store, Scissors } from "lucide-react";
 import { formatarMoeda } from "@/utils/formatadores";
 import { PrecoAnterior } from "@/components/ui/PrecoPromocional";
+import { FotoServico } from "@/components/servicos/FotoServico";
 
 export function SearchDropdown({
   busca,
@@ -217,7 +218,6 @@ export function SearchDropdown({
 
               {servicos.map((servico) => {
                 const indice = indiceAtual++;
-                const logoLoja = getMediaUrl(servico.loja_logo, IMAGEM_PADRAO_LOJA);
 
                 return (
                   <button
@@ -230,11 +230,7 @@ export function SearchDropdown({
                     }`}
                   >
                     <div className="flex items-center gap-3 flex-1">
-                      <img
-                        src={logoLoja}
-                        alt={servico.loja_nome}
-                        className="w-10 h-10 rounded-full object-cover bg-gray-100"
-                      />
+                      <FotoServico servico={servico} className="h-10 w-10 shrink-0 rounded-full border border-gray-100" />
 
                       <div className="flex flex-col">
                         <span className="font-medium text-sm text-gray-800">

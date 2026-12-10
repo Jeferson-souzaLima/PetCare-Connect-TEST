@@ -36,7 +36,7 @@ export const ARTIGOS_AJUDA = [
     topico: "comecar",
     pergunta: "O que preciso configurar antes de começar a vender?",
     resposta: [
-      "1. Dados da loja: endereço, telefone, apresentação e imagem, em Configurações.",
+      "1. Dados da loja: endereço, telefone, apresentação, logo e foto de capa (opcional), em Configurações.",
       "2. Recebimentos: conecte sua conta Mercado Pago, também em Configurações. Sem ela, a loja não recebe pedidos nem agendamentos pagos.",
       "3. Catálogo: cadastre seus produtos e serviços.",
       "4. Agenda: se você oferece serviços, defina os dias e horários de atendimento.",
@@ -243,6 +243,7 @@ export const ARTIGOS_AJUDA = [
     pergunta: "Como cadastro um serviço?",
     resposta: [
       "Em Serviços, clique em Novo Serviço e informe nome, descrição, duração e preço. A duração define quanto tempo de agenda cada atendimento ocupa.",
+      "A foto do serviço é opcional (JPG ou PNG). Sem ela, os clientes veem a logo da loja no lugar da foto.",
     ],
     link: { rotulo: "Abrir Serviços", destino: "/lojista/servicos" },
   },

@@ -1,31 +1,21 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock, Scissors } from "lucide-react";
+import { Clock } from "lucide-react";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
-import { getMediaUrl } from "@/services/mediaUrl";
+import { FotoServico } from "@/components/servicos/FotoServico";
 import { formatarMoeda } from "@/utils/formatadores";
-import { imagemPadraoServico } from "@/utils/servicos";
 
 /**
- * Serviço em linha (feed e faixa de serviços), sempre do mesmo tamanho: miniatura (a imagem do
- * tipo de serviço, ou o logo da loja), nome, loja, duração, preço, favoritar e "Agendar".
+ * Serviço em linha (feed e faixa de serviços), sempre do mesmo tamanho: miniatura (a foto do
+ * serviço ou, sem ela, a logo da loja), nome, loja, duração, preço, favoritar e "Agendar".
  * O banner grande fica para o serviço impulsionado.
  */
 export function ServicoLinhaFeed({ servico }) {
-  const [imagemFalhou, setImagemFalhou] = useState(false);
-  const imagem = imagemPadraoServico(servico.nome)?.celular || getMediaUrl(servico.loja_imagem);
   const agendar = `/agendar/${servico.loja_id}/${servico.id}`;
 
   return (
     <article className="relative flex items-center gap-3 rounded-pc-card bg-white p-3 shadow-pc-card transition hover:shadow-md">
       <Link to={agendar} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-pc-verde-100">
-          {imagem && !imagemFalhou ? (
-            <img src={imagem} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setImagemFalhou(true)} />
-          ) : (
-            <Scissors size={26} aria-hidden="true" className="text-pc-verde-700" />
-          )}
-        </span>
+        <FotoServico servico={servico} className="h-16 w-16 shrink-0 rounded-xl border border-black/5" />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-semibold leading-tight text-pc-texto">{servico.nome}</span>
           {servico.loja_nome && <span className="block truncate text-xs text-pc-texto-suave">{servico.loja_nome}</span>}
