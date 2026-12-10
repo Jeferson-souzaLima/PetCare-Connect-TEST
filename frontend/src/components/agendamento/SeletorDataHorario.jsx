@@ -1,143 +1,121 @@
+import { useState } from "react";
 import { CalendarDays, Check, Clock3 } from "lucide-react";
 
 import CabecalhoSecao from "../ui/CabecalhoSecao";
+import { FaixaRolavel } from "../ui/FaixaRolavel";
 import { formatarDataISO } from "../../utils/formatadores";
+import { agruparPorPeriodo, diasParaEscolher, periodoAberto } from "../../utils/agendaHorarios";
 
-/** Escolha da data e de um dos horários disponíveis na agenda da loja. */
-export default function SeletorDataHorario({
-  data,
-  hora,
-  setHora,
-  dataMinima,
-  horariosDisponiveis,
-  carregandoHorarios,
-  onAlterarData,
-}) {
+const OPCAO = "shrink-0 snap-start rounded-2xl border font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E5617] focus-visible:ring-offset-1";
+const MARCADA = "border-[#0E5617] bg-[#0E5617] text-white shadow-sm";
+const LIVRE = "border-gray-200 bg-white text-gray-700 hover:border-green-500 hover:bg-green-50";
+
+function Aviso({ carregando, children }) {
   return (
-    <section className="mt-6 bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+    <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-5 text-center text-sm text-gray-500">
+      {carregando ? (
+        <div className="mx-auto h-7 w-7 animate-spin rounded-full border-4 border-green-100 border-t-[#0E5617] motion-reduce:animate-none" />
+      ) : (
+        <Clock3 className="mx-auto h-6 w-6 text-gray-400" aria-hidden="true" />
+      )}
+      <p className="mt-2">{children}</p>
+    </div>
+  );
+}
 
-      <CabecalhoSecao
-        icon={CalendarDays}
-        titulo="Escolha o atendimento"
-        descricao="Selecione a data e depois um horário disponível."
-        className="mb-5"
-      />
+/**
+ * Escolha do dia (faixa com os próximos dias) e do horário: os horários do dia ficam separados por
+ * período (madrugada, manhã, tarde, noite), e os do período aberto, em uma faixa lateral. Assim a
+ * tela tem o mesmo tamanho com 4 ou 288 horários.
+ */
+export default function SeletorDataHorario({ data, hora, setHora, dataMinima, horariosDisponiveis, carregandoHorarios, onAlterarData }) {
+  const [periodoEscolhido, setPeriodoEscolhido] = useState(null);
+  const dias = diasParaEscolher(dataMinima);
+  const grupos = agruparPorPeriodo(horariosDisponiveis);
+  const aberto = periodoAberto(grupos, periodoEscolhido, hora);
+  const horariosDoPeriodo = grupos.find((grupo) => grupo.id === aberto)?.horarios ?? [];
 
-      <div>
-        <label className="text-sm font-semibold text-gray-700 block mb-2">
-          Data
-        </label>
+  return (
+    <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <CabecalhoSecao icon={CalendarDays} titulo="Quando?" descricao="Escolha o dia e depois um horário livre." className="mb-4" />
 
-        <input
-          type="date"
-          className="
-            w-full
-            p-3.5
-            rounded-xl
-            bg-white
-            border
-            border-gray-300
-            outline-none
-            focus:border-green-600
-            focus:ring-2
-            focus:ring-green-100
-          "
-          value={data}
-          min={dataMinima}
-          onChange={(e) => onAlterarData(e.target.value)}
-        />
-      </div>
+      <FaixaRolavel rotulo="Dia do atendimento" marcado={data}>
+        {dias.map((dia) => {
+          const marcado = dia.iso === data;
+          return (
+            <button
+              key={dia.iso}
+              type="button"
+              aria-pressed={marcado}
+              onClick={() => onAlterarData(dia.iso)}
+              className={`${OPCAO} flex w-16 flex-col items-center py-2 ${marcado ? MARCADA : LIVRE}`}
+            >
+              <span className={`text-xs ${marcado ? "text-green-100" : "text-gray-500"}`}>{dia.semana}</span>
+              <span className="text-xl leading-tight">{dia.dia}</span>
+              <span className={`text-xs font-normal ${marcado ? "text-green-100" : "text-gray-500"}`}>{dia.mes}</span>
+            </button>
+          );
+        })}
+      </FaixaRolavel>
 
-      <div className="mt-5">
-
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <label className="text-sm font-semibold text-gray-700">
-            Horário
-          </label>
-
-          {data && !carregandoHorarios && (
-            <span className="text-xs text-gray-500">
-              {horariosDisponiveis.length}{" "}
-              {horariosDisponiveis.length === 1
-                ? "horário disponível"
-                : "horários disponíveis"}
-            </span>
-          )}
-        </div>
-
+      <div className="mt-4">
         {!data ? (
-          <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-5 text-center">
-            <Clock3 className="w-6 h-6 mx-auto text-gray-400" />
-
-            <p className="mt-2 text-sm text-gray-500">
-              Escolha uma data para visualizar os horários.
-            </p>
-          </div>
+          <Aviso>Escolha um dia para ver os horários livres.</Aviso>
         ) : carregandoHorarios ? (
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center">
-            <div className="w-7 h-7 border-4 border-green-100 border-t-[#0E5617] rounded-full animate-spin mx-auto" />
-
-            <p className="mt-3 text-sm text-gray-500">
-              Buscando horários disponíveis...
-            </p>
-          </div>
-        ) : horariosDisponiveis.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-gray-50 p-5 text-center">
-            <Clock3 className="w-7 h-7 mx-auto text-gray-400" />
-
-            <p className="mt-2 font-semibold text-gray-700">
-              Nenhum horário disponível
-            </p>
-
-            <p className="text-sm text-gray-500 mt-1">
-              Escolha outra data para consultar a agenda.
-            </p>
-          </div>
+          <Aviso carregando>Buscando horários livres...</Aviso>
+        ) : grupos.length === 0 ? (
+          <Aviso>Nenhum horário livre neste dia. Escolha outro dia.</Aviso>
         ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-            {horariosDisponiveis.map((horario) => (
-              <button
-                key={horario}
-                type="button"
-                onClick={() => setHora(horario)}
-                className={`
-                  flex
-                  items-center
-                  justify-center
-                  gap-1.5
-                  p-3
-                  rounded-xl
-                  border
-                  font-semibold
-                  transition
-                  ${
-                    hora === horario
-                      ? "bg-[#0E5617] text-white border-[#0E5617] shadow-sm"
-                      : "bg-white text-gray-700 border-gray-300 hover:border-green-500 hover:bg-green-50"
-                  }
-                `}
-              >
-                <Clock3 className="w-4 h-4" />
-                {horario}
-              </button>
-            ))}
-          </div>
-        )}
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Período do dia">
+              {grupos.map((grupo) => {
+                const marcado = grupo.id === aberto;
+                return (
+                  <button
+                    key={grupo.id}
+                    type="button"
+                    aria-pressed={marcado}
+                    onClick={() => setPeriodoEscolhido(grupo.id)}
+                    className={`min-h-[40px] rounded-full border px-3.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0E5617] ${
+                      marcado ? "border-[#0E5617] bg-green-50 text-[#0E5617]" : "border-gray-200 bg-white text-gray-600 hover:border-green-500"
+                    }`}
+                  >
+                    {grupo.nome} <span className="font-normal text-gray-500">({grupo.horarios.length})</span>
+                  </button>
+                );
+              })}
+            </div>
 
-        {data && hora && (
-          <div className="mt-4 rounded-xl bg-green-50 border border-green-200 p-3 flex items-center gap-2 text-sm text-green-800">
-            <Check className="w-4 h-4 shrink-0" />
-
-            <span>
-              Atendimento em{" "}
-              <strong>
-                {formatarDataISO(data)}
-              </strong>{" "}
-              às <strong>{hora}</strong>.
-            </span>
-          </div>
+            <div className="mt-3">
+              <FaixaRolavel rotulo="Horário" marcado={`${aberto}-${hora}`}>
+                {horariosDoPeriodo.map((horario) => {
+                  const marcado = horario === hora;
+                  return (
+                    <button
+                      key={horario}
+                      type="button"
+                      aria-pressed={marcado}
+                      onClick={() => setHora(horario)}
+                      className={`${OPCAO} min-h-[44px] min-w-[76px] px-3 ${marcado ? MARCADA : LIVRE}`}
+                    >
+                      {horario}
+                    </button>
+                  );
+                })}
+              </FaixaRolavel>
+            </div>
+          </>
         )}
       </div>
+
+      {data && hora && (
+        <p className="mt-3 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Atendimento em <strong>{formatarDataISO(data)}</strong> às <strong>{hora}</strong>.
+          </span>
+        </p>
+      )}
     </section>
   );
 }

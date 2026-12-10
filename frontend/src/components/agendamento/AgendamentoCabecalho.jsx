@@ -1,148 +1,60 @@
-import { getMediaUrl, IMAGEM_PADRAO_LOJA } from "@/services/mediaUrl";
-import { useState } from "react";
-import { Clock3, CreditCard, MapPin, Store } from "lucide-react";
+import { ChevronDown, Clock3, MapPin, Store } from "lucide-react";
 
+import { FotoServico } from "../servicos/FotoServico";
 import { formatarMoeda, textoSemMarkdown } from "../../utils/formatadores";
 
-/** Cabeçalho do agendamento: loja, serviço, endereço, duração, valor e descrição. */
+/**
+ * Cabeçalho compacto do agendamento: foto do serviço (ou logo da loja), nome, loja, duração e valor.
+ * Endereço da loja e descrição ficam em "Endereço e detalhes", para as etapas aparecerem logo.
+ */
 export default function AgendamentoCabecalho({ loja, servico }) {
-  const [descricaoExpandida, setDescricaoExpandida] = useState(false);
+  const temEndereco = Boolean(loja?.endereco || loja?.cidade || loja?.cep);
+  const temDetalhes = temEndereco || Boolean(servico?.descricao);
 
   return (
-    <section className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
+    <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex items-center gap-4">
+        <FotoServico
+          servico={{ imagem: servico?.imagem, loja_imagem: loja?.imagem }}
+          className="h-20 w-20 shrink-0 rounded-2xl border border-gray-100 sm:h-24 sm:w-24"
+        />
 
-      <div className="h-2 bg-[#0E5617]" />
-
-      <div className="p-6 md:p-8">
-
-        <div className="flex items-center gap-4">
-
-          {/* LOGO */}
-          <div className="w-16 h-16 md:w-20 md:h-20 shrink-0 rounded-2xl bg-gray-50 border border-gray-200 overflow-hidden flex items-center justify-center">
-            <img
-              src={getMediaUrl(loja?.imagem, IMAGEM_PADRAO_LOJA)}
-              alt={loja?.nome_fantasia || "Loja"}
-              className="w-full h-full object-contain p-2"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#0E5617]">
-              Agendamento
-            </p>
-
-            <h1 className="mt-1 text-2xl md:text-3xl font-bold text-gray-900">
-              {servico?.nome}
-            </h1>
-
-            <div className="mt-1 flex items-center gap-2 text-sm text-gray-600">
-              <Store className="w-4 h-4 text-[#0E5617]" />
-              <span>
-                {loja?.nome_fantasia || "Loja"}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold leading-tight text-gray-900 sm:text-2xl">{servico?.nome}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-600">
+            <Store className="h-4 w-4 shrink-0 text-[#0E5617]" aria-hidden="true" />
+            <span className="truncate">{loja?.nome_fantasia || "Loja"}</span>
+          </p>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            {servico?.duracao_min > 0 && (
+              <span className="inline-flex items-center gap-1 text-gray-600">
+                <Clock3 className="h-4 w-4" aria-hidden="true" /> {servico.duracao_min} min
               </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ENDEREÇO REAL */}
-        {(loja?.endereco ||
-          loja?.cidade ||
-          loja?.cep) && (
-          <div className="mt-6 rounded-2xl border border-gray-200 bg-gray-50 p-4">
-            <div className="flex items-start gap-3">
-              <MapPin className="w-5 h-5 mt-0.5 shrink-0 text-[#0E5617]" />
-
-              <div className="text-sm">
-                {loja?.endereco && (
-                  <p className="font-medium text-gray-800">
-                    {loja.endereco}
-                  </p>
-                )}
-
-                {(loja?.cidade || loja?.uf) && (
-                  <p className="mt-0.5 text-gray-600">
-                    {loja?.cidade}
-                    {loja?.uf ? ` - ${loja.uf}` : ""}
-                  </p>
-                )}
-
-                {loja?.cep && (
-                  <p className="mt-0.5 text-gray-500">
-                    CEP: {loja.cep}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* DADOS DO SERVIÇO */}
-        <div className="grid grid-cols-2 gap-3 mt-5">
-
-          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
-            <div className="flex items-center gap-2 text-gray-500">
-              <Clock3 className="w-4 h-4" />
-              <span className="text-xs font-semibold uppercase tracking-wide">
-                Duração
-              </span>
-            </div>
-
-            <p className="mt-2 text-lg font-bold text-gray-900">
-              {servico?.duracao_min} min
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
-            <div className="flex items-center gap-2 text-gray-500">
-              <CreditCard className="w-4 h-4" />
-              <span className="text-xs font-semibold uppercase tracking-wide">
-                Valor
-              </span>
-            </div>
-
-            <p className="mt-2 text-lg font-bold text-[#0E5617]">
-              {formatarMoeda(servico?.preco)}
-            </p>
-          </div>
-
-        </div>
-
-        {/* DESCRIÇÃO */}
-        {servico?.descricao && (
-          <div className="mt-6">
-
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Sobre o serviço
-            </p>
-
-            <p
-              className={`mt-2 text-gray-700 leading-relaxed ${
-                descricaoExpandida
-                  ? ""
-                  : "line-clamp-3"
-              }`}
-            >
-              {textoSemMarkdown(servico.descricao)}
-            </p>
-
-            {servico.descricao.length > 180 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setDescricaoExpandida(
-                    !descricaoExpandida
-                  )
-                }
-                className="mt-2 text-sm font-semibold text-[#0E5617] hover:underline"
-              >
-                {descricaoExpandida
-                  ? "Ver menos"
-                  : "Ver mais"}
-              </button>
             )}
-          </div>
-        )}
+            <span className="text-lg font-bold text-[#0E5617]">{formatarMoeda(servico?.preco)}</span>
+          </p>
+        </div>
       </div>
+
+      {temDetalhes && (
+        <details className="group mt-3 border-t border-gray-100 pt-2">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#0E5617] [&::-webkit-details-marker]:hidden">
+            Endereço e detalhes
+            <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden="true" />
+          </summary>
+
+          {temEndereco && (
+            <p className="mt-1 flex items-start gap-2 text-sm text-gray-700">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0E5617]" aria-hidden="true" />
+              <span>
+                {[loja?.endereco, [loja?.cidade, loja?.uf].filter(Boolean).join(" - "), loja?.cep && `CEP ${loja.cep}`].filter(Boolean).join(" · ")}
+              </span>
+            </p>
+          )}
+
+          {servico?.descricao && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-700">{textoSemMarkdown(servico.descricao)}</p>}
+        </details>
+      )}
     </section>
   );
 }

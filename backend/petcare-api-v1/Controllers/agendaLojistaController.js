@@ -4,7 +4,7 @@ const AgendaBloqueios = require('../Models/agendaBloqueiosModel');
 const Agendamentos = require('../Models/agendamentosModel');
 const Servicos = require('../Models/servicosModel');
 const { responderErroInterno, registrarErroInterno } = require('../utils/erroInterno');
-const { agoraNoHorarioDasLojas } = require('../utils/dataLocal');
+const { agoraNoHorarioDasLojas, adicionarDias } = require('../utils/dataLocal');
 
 // ========================
 // Configuração da Agenda
@@ -228,6 +228,12 @@ exports.getHorariosDisponiveis = async (req, res) => {
                 });
             }
 
+            // Mesma regra do agendamento: só até agora + dias_limite_agendamento. Depois disso,
+            // nenhum horário (senão o cliente escolhe e o agendamento é recusado).
+            const ultimoDia = adicionarDias(hoje, Number(config.dias_limite_agendamento));
+            if (data > ultimoDia) return res.json([]);
+            const horaMaxima = data === ultimoDia ? agora.slice(11, 16) : null;
+
             const disponibilidade =
                 await AgendaDisponibilidade.getByLojaEDiaPromise(
                     loja_id,
@@ -307,7 +313,8 @@ exports.getHorariosDisponiveis = async (req, res) => {
                 if (
                     !bloqueado &&
                     quantidade < config.capacidade_por_horario &&
-                    !(horaMinima && horaStr <= horaMinima)
+                    !(horaMinima && horaStr <= horaMinima) &&
+                    !(horaMaxima && horaStr > horaMaxima)
                 ) {
                     horarios.push(horaStr);
                 }
