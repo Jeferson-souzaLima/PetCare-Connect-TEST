@@ -55,6 +55,17 @@ test('horários: hoje só oferece os que ainda não começaram; amanhã oferece 
     assert.equal(deAmanha.body[0], '00:00');
 });
 
+test('horários: só até o limite de antecedência da loja (30 dias), como no agendamento', async (t) => {
+    agendaAbertaODiaTodo(t);
+    const { data: hoje, dataHora } = agoraNoHorarioDasLojas();
+    const agora = dataHora.slice(11, 16);
+
+    assert.deepEqual((await horarios(adicionarDias(hoje, 31))).body, []);
+    const ultimoDia = await horarios(adicionarDias(hoje, 30));
+    assert.ok(ultimoDia.body.every((hora) => hora <= agora), `${agora}: ${ultimoDia.body.join(', ')}`);
+    assert.equal((await horarios(adicionarDias(hoje, 29))).body.length, 48);
+});
+
 test('horários: data em formato inválido dá 400', async (t) => {
     agendaAbertaODiaTodo(t);
     assert.equal((await horarios('30/11/2026')).status, 400);

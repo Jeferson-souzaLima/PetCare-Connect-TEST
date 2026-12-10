@@ -1,40 +1,14 @@
-import { PawPrint } from "lucide-react";
-
-import CabecalhoSecao from "../ui/CabecalhoSecao";
-
-/** Campo livre para observações sobre o pet. */
+/** Observações sobre o pet, dentro do card da revisão. */
 export default function CampoObservacoes({ observacoes, setObservacoes }) {
   return (
-    <section className="mt-6 bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-
-      <CabecalhoSecao
-        icon={PawPrint}
-        titulo="Observações"
-        descricao="Alguma informação importante sobre seu pet?"
-        className="mb-4"
-      />
-
+    <label className="mt-4 block border-t border-gray-100 pt-4 text-sm font-semibold text-gray-700">
+      Observações <span className="font-normal text-gray-500">(opcional)</span>
       <textarea
-        className="
-          w-full
-          min-h-[110px]
-          p-3.5
-          rounded-xl
-          bg-white
-          border
-          border-gray-300
-          outline-none
-          resize-y
-          focus:border-green-600
-          focus:ring-2
-          focus:ring-green-100
-        "
-        placeholder="Escreva aqui, se necessário..."
+        className="mt-2 min-h-[88px] w-full resize-y rounded-xl border border-gray-300 bg-white p-3 font-normal outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+        placeholder="Alguma informação importante sobre o seu pet?"
         value={observacoes}
-        onChange={(e) =>
-          setObservacoes(e.target.value)
-        }
+        onChange={(e) => setObservacoes(e.target.value)}
       />
-    </section>
+    </label>
   );
 }

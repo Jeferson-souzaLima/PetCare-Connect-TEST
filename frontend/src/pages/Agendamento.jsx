@@ -370,35 +370,34 @@ export default function Agendamento() {
                 />
               )}
 
-              <CampoObservacoes
-                observacoes={observacoes}
-                setObservacoes={setObservacoes}
-              />
-
               <ResumoAgendamento
                 pets={pets}
                 petSelecionado={petSelecionado}
-                servico={servico}
-                loja={loja}
                 data={data}
                 hora={hora}
                 transporte={transporte}
-                observacoes={observacoes}
+                endereco={endereco.escolhido}
                 precoServico={precoServico}
                 frete={frete}
                 total={total}
-                erro={erro}
-              />
+                aoAlterar={etapas.irPara}
+              >
+                <CampoObservacoes
+                  observacoes={observacoes}
+                  setObservacoes={setObservacoes}
+                />
 
-              <ConfirmarAgendamento
-                processandoAgendamento={processandoAgendamento}
-                habilitado={
-                  etapas.pendenteAntes === -1 &&
-                  recebeOnline &&
-                  !processandoAgendamento
-                }
-                onConfirmar={handleAgendar}
-              />
+                <ConfirmarAgendamento
+                  processandoAgendamento={processandoAgendamento}
+                  habilitado={
+                    etapas.pendenteAntes === -1 &&
+                    recebeOnline &&
+                    !processandoAgendamento
+                  }
+                  erro={erro}
+                  onConfirmar={handleAgendar}
+                />
+              </ResumoAgendamento>
             </>
           )}
         </div>
