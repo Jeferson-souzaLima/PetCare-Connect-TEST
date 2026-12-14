@@ -12,14 +12,17 @@ import { formatarMoeda } from "@/utils/formatadores";
 import { avisoEstoqueBaixo, itemDoCarrinho } from "@/utils/produtoRapido";
 import { descontoPercentual } from "@/utils/precoProduto";
 
-/** Card de produto da vitrine. O coração aparece para todos (o visitante vai para o login ao tocar). */
-export function ProdutoCardHome({ produto }) {
+/**
+ * Card de produto da vitrine. O coração aparece para todos (o visitante vai para o login ao tocar).
+ * indisponivel: a loja não recebe online (selo "Indisponível" e sem adicionar ao carrinho).
+ */
+export function ProdutoCardHome({ produto, indisponivel = false }) {
   const { adicionarItem } = useCarrinho();
   const [adicionado, setAdicionado] = useState(false);
   const [imagemFalhou, setImagemFalhou] = useState(false);
   const rapida = useVisualizacaoRapida();
   const imagem = getMediaUrl(produto.imagens?.[0]?.caminho);
-  const podeComprar = Boolean(produto?.id && produto?.loja?.id);
+  const podeComprar = Boolean(produto?.id && produto?.loja?.id) && !indisponivel;
 
   useEffect(() => {
     if (!adicionado) return undefined;
@@ -37,8 +40,12 @@ export function ProdutoCardHome({ produto }) {
     <article className="relative flex h-full flex-col rounded-pc-card bg-white p-3 shadow-pc-card">
       {/* Como no mockup: Oferta/Mais vendido à esquerda, -N% à direita; o favorito desce para não cobrir o desconto. */}
       <SelosProduto produto={produto} className="absolute left-2 top-2 z-10" />
-      <SeloDesconto produto={produto} className="pointer-events-none absolute right-2 top-2 z-10" />
-      <FavoriteButton tipo="produto" referenciaId={produto.id} pequeno className={`absolute right-2 z-10 ${descontoPercentual(produto) ? "top-9" : "top-2"}`} />
+      {indisponivel ? (
+        <span className="pointer-events-none absolute right-2 top-2 z-10 rounded-pc-pill bg-black/45 px-2 py-0.5 text-xs font-semibold text-white">Indisponível</span>
+      ) : (
+        <SeloDesconto produto={produto} className="pointer-events-none absolute right-2 top-2 z-10" />
+      )}
+      <FavoriteButton tipo="produto" referenciaId={produto.id} pequeno className={`absolute right-2 z-10 ${indisponivel || descontoPercentual(produto) ? "top-9" : "top-2"}`} />
       <Link to={`/produtos/${produto.id}`} onClick={(evento) => rapida.aoClicarProduto(evento, produto.id)} className="flex flex-1 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40">
         <span className="flex h-28 items-center justify-center">
           {imagem && !imagemFalhou ? (
