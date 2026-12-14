@@ -1,8 +1,16 @@
 // Regras puras do feed da home (sem React), testadas em feed.test.js.
 
-/** Produto e serviço podem ter o mesmo id: a chave inclui o tipo. */
+/**
+ * Produto e serviço podem ter o mesmo id: a chave inclui o tipo. Quando o feed acaba e recomeça
+ * em outra ordem, os itens voltam com o número da volta, para não serem tirados como repetidos.
+ */
 export function chaveDoFeed(item) {
-  return `${item.tipo}-${item.id}`;
+  return item.volta ? `${item.tipo}-${item.id}-v${item.volta}` : `${item.tipo}-${item.id}`;
+}
+
+/** Marca os itens de uma nova volta do feed (a primeira é a 0, sem marca). */
+export function marcarVolta(itens, volta) {
+  return volta ? itens.map((item) => ({ ...item, volta })) : itens;
 }
 
 /** Soma uma página ao feed sem repetir itens já mostrados. */
@@ -36,6 +44,17 @@ function lojaDoItem(item) {
   };
 }
 
+/** Trechos de até `tamanho` itens, sem misturar voltas (o mesmo item não se repete num bloco). */
+function trechosPorVolta(itens, tamanho) {
+  const trechos = [];
+  for (const item of itens ?? []) {
+    const ultimo = trechos.at(-1);
+    if (ultimo && ultimo.length < tamanho && (ultimo[0].volta ?? 0) === (item.volta ?? 0)) ultimo.push(item);
+    else trechos.push([item]);
+  }
+  return trechos;
+}
+
 /**
  * Feed em blocos (como no mockup), na ordem do rodízio: a cada ITENS_POR_BLOCO itens,
  * um carrossel com os produtos, a lista dos serviços e o card de uma loja do trecho
@@ -44,8 +63,7 @@ function lojaDoItem(item) {
 export function montarBlocosDoFeed(itens, tamanho = ITENS_POR_BLOCO) {
   const blocos = [];
   const lojasMostradas = new Set();
-  for (let inicio = 0; inicio < (itens?.length ?? 0); inicio += tamanho) {
-    const trecho = itens.slice(inicio, inicio + tamanho);
+  for (const trecho of trechosPorVolta(itens, tamanho)) {
     const comLoja = trecho.find((item) => item.loja_id && !lojasMostradas.has(item.loja_id));
     if (comLoja) lojasMostradas.add(comLoja.loja_id);
     blocos.push({
