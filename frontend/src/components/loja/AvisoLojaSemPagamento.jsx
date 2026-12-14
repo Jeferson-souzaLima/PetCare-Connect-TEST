@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 
 /**
  * Loja que ainda não conectou o Mercado Pago: o cliente vê os itens, mas não
@@ -16,15 +16,16 @@ export function AvisoLojaSemPagamento({ className = "" }) {
   );
 }
 
-/** Botão no lugar de "Adicionar" ou "Agendar" enquanto a loja não recebe online. */
-export function BotaoIndisponivelOnline() {
+/** Na página da loja (como no mockup): a loja aparece, mas ainda não vende nem agenda pelo site. */
+export function FaixaLojaSemPagamento({ className = "" }) {
   return (
-    <button
-      type="button"
-      disabled
-      className="w-full cursor-not-allowed rounded-xl bg-gray-100 py-3 text-sm font-semibold text-gray-500"
-    >
-      Indisponível online
-    </button>
+    <div role="status" className={`flex items-center gap-3 rounded-pc-card border border-amber-200 bg-amber-50 p-4 text-amber-950 ${className}`}>
+      <CircleAlert size={26} aria-hidden="true" className="shrink-0 text-amber-500" />
+      <p className="min-w-0 flex-1 text-sm">
+        <strong className="block text-base font-bold">Compras temporariamente indisponíveis</strong>
+        Esta loja ainda não ativou os pedidos online. Você pode explorar o catálogo.
+      </p>
+      <ChevronRight size={22} aria-hidden="true" className="shrink-0" />
+    </div>
   );
 }
