@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef } from "react";
-import { Compass, MapPin, RotateCcw, Scissors, Sparkles } from "lucide-react";
+import { ChevronDown, Compass, MapPin, RotateCcw, Scissors, Sparkles } from "lucide-react";
 import { LojaCard } from "@/components/cards/LojaCard";
 import { useFeedHome } from "@/hooks/useFeedHome";
 import { useImpulsionados } from "@/hooks/useImpulsionados";
 import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
 import { BannerProdutoPatrocinado } from "@/components/cards/BannerProdutoPatrocinado";
-import { intercalar, montarBlocosDoFeed } from "@/utils/feed";
+import { chaveDoFeed, intercalar, montarBlocosDoFeed } from "@/utils/feed";
 import { FaixaHome } from "./FaixaHome";
 import { PainelSecaoHome } from "./PainelSecaoHome";
 import { ProdutoCardHome } from "./ProdutoCardHome";
@@ -50,7 +50,7 @@ function BlocoDoFeed({ bloco, banner }) {
         <PainelSecaoHome titulo="Serviços para o seu pet" icone={Scissors}>
           <ul className="grid gap-2.5 lg:grid-cols-2">
             {bloco.servicos.map((servico) => (
-              <li key={servico.id}>
+              <li key={chaveDoFeed(servico)}>
                 <ServicoLinhaFeed servico={servico} />
               </li>
             ))}
@@ -117,7 +117,12 @@ export function FeedHome() {
                 <RotateCcw size={16} aria-hidden="true" /> Carregar mais
               </button>
             )}
-            {!feed.temMais && "Você viu tudo por aqui."}
+            {/* O conteúdo acabou: "Ver mais" continua com os mesmos itens em outra ordem. */}
+            {!feed.temMais && !feed.carregandoMais && !feed.falhouMais && (
+              <button type="button" onClick={feed.recomecar} className={`${BOTAO_TENTAR} border border-pc-verde-700/30 bg-white px-5`}>
+                Ver mais <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </>
       )}

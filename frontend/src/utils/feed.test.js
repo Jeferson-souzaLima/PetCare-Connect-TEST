@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chaveDoFeed, intercalar, juntarFeed, montarBlocosDoFeed } from "./feed.js";
+import { chaveDoFeed, intercalar, juntarFeed, marcarVolta, montarBlocosDoFeed } from "./feed.js";
 
 test("juntarFeed: produto e serviço com o mesmo id não se anulam; repetidos saem", () => {
   const atuais = [{ tipo: "produto", id: 1 }];
@@ -31,4 +31,20 @@ test("montarBlocosDoFeed: carrossel de produtos, serviços e uma loja nova por b
   assert.equal(blocos[1].titulo, "Mais para você", "longe do cliente: sem dizer que é longe");
   assert.equal(montarBlocosDoFeed([produto(1, 8, { perto: false, distancia: null })])[0].titulo, "Mais para você");
   assert.deepEqual(montarBlocosDoFeed([]), []);
+});
+
+test("nova volta do feed: os mesmos itens entram de novo, sem misturar voltas num bloco", () => {
+  const item = (id) => ({ tipo: "produto", id, loja_id: 1, loja: { id: 1, nome: "Loja 1" } });
+  const primeira = [item(1), item(2), item(3)];
+  const segunda = marcarVolta([item(3), item(1), item(2)], 1);
+
+  assert.deepEqual(marcarVolta(primeira, 0), primeira, "a primeira volta não muda");
+  assert.equal(chaveDoFeed(segunda[0]), "produto-3-v1");
+  const feed = juntarFeed(primeira, segunda);
+  assert.equal(feed.length, 6);
+  assert.equal(juntarFeed(feed, segunda).length, 6, "dentro da mesma volta continua sem repetir");
+
+  const blocos = montarBlocosDoFeed(feed, 4);
+  assert.deepEqual(blocos.map((b) => b.produtos.map((p) => p.id)), [[1, 2, 3], [3, 1, 2]]);
+  assert.equal(new Set(blocos.map((b) => b.chave)).size, 2, "chaves de bloco diferentes");
 });
