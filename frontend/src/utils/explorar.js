@@ -38,11 +38,17 @@ function termoValido(termo) {
   return limpo.length >= TAMANHO_MINIMO_BUSCA ? limpo : null;
 }
 
-/** Filtro da página lido da URL, só com valores conhecidos. */
+/** Categoria de produto na URL (?categoria=racoes): o slug do banco; a API confere se existe. */
+const SLUG_CATEGORIA = /^[a-z0-9-]{1,60}$/;
+
+/** Filtro da página lido da URL, só com valores conhecidos (em Produtos, também a categoria). */
 export function filtrosDaUrl(tipo, searchParams) {
   const { parametro, opcoes } = FILTROS_EXPLORAR[tipo];
   const valor = searchParams.get(parametro);
-  return valor && opcoes.some((o) => o.valor === valor) ? { [parametro]: valor } : {};
+  const filtros = valor && opcoes.some((o) => o.valor === valor) ? { [parametro]: valor } : {};
+  const categoria = searchParams.get("categoria");
+  if (tipo === "produtos" && categoria && SLUG_CATEGORIA.test(categoria)) filtros.categoria = categoria;
+  return filtros;
 }
 
 /** Parâmetros da lista na API: texto buscado (2 letras ou mais) e o filtro. */
