@@ -8,19 +8,19 @@ const servicosRoutes = require('../Routes/servicos');
 const { validarProduto, validarServico } = require('../utils/validarCatalogo');
 
 test('produto: preço maior que zero e estoque inteiro, zero ou mais', () => {
-    assert.equal(validarProduto({ nome: 'Ração', preco: '12.90', estoque: 0 }), null);
+    assert.equal(validarProduto({ categoria_id: 1, nome: 'Ração', preco: '12.90', estoque: 0 }), null);
     for (const estoque of [undefined, null, '']) {
-        assert.match(validarProduto({ nome: 'Ração', preco: 5, estoque }), /estoque/, `estoque obrigatório (${estoque})`);
+        assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco: 5, estoque }), /estoque/, `estoque obrigatório (${estoque})`);
     }
     for (const preco of [0, '0', '0.00', -1, '', null, 'abc', '1.999']) {
-        assert.match(validarProduto({ nome: 'Ração', preco, estoque: 1 }), /preço/, String(preco));
+        assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco, estoque: 1 }), /preço/, String(preco));
     }
-    assert.match(validarProduto({ nome: 'Ração', preco: 5, estoque: -1 }), /estoque/);
-    assert.match(validarProduto({ nome: 'Ração', preco: 5, estoque: 1.5 }), /estoque/);
-    assert.match(validarProduto({ nome: '  ', preco: 5 }), /nome/);
+    assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco: 5, estoque: -1 }), /estoque/);
+    assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco: 5, estoque: 1.5 }), /estoque/);
+    assert.match(validarProduto({ categoria_id: 1, nome: '  ', preco: 5 }), /nome/);
     // Item antigo com preço zero ainda pode ser desativado (sai da vitrine).
-    assert.equal(validarProduto({ nome: 'Ração', preco: '0.00', estoque: 0, ativo: 0 }), null);
-    assert.match(validarProduto({ nome: 'Ração', preco: -1, estoque: 0, ativo: 0 }), /preço/);
+    assert.equal(validarProduto({ categoria_id: 1, nome: 'Ração', preco: '0.00', estoque: 0, ativo: 0 }), null);
+    assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco: -1, estoque: 0, ativo: 0 }), /preço/);
 });
 
 test('serviço: preço maior que zero e duração em minutos', () => {
@@ -72,10 +72,10 @@ test('editar produto sem enviar estoque mantém o estoque atual (não desfaz as 
 
 test('preços comuns com centavos são aceitos (ponto flutuante: 79.9 * 100 ≠ 7990)', () => {
     for (const preco of ['79.90', '19.90', '1.10', '4.35', '0.29', '1234.56', 89.9]) {
-        assert.equal(validarProduto({ nome: 'Ração', preco, estoque: 1 }), null, String(preco));
+        assert.equal(validarProduto({ categoria_id: 1, nome: 'Ração', preco, estoque: 1 }), null, String(preco));
         assert.equal(validarServico({ nome: 'Banho', preco, duracao_min: 30 }), null, String(preco));
     }
     for (const preco of ['1.999', '12.345']) {
-        assert.match(validarProduto({ nome: 'Ração', preco, estoque: 1 }), /preço/, preco);
+        assert.match(validarProduto({ categoria_id: 1, nome: 'Ração', preco, estoque: 1 }), /preço/, preco);
     }
 });

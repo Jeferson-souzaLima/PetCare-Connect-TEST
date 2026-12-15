@@ -12,6 +12,9 @@ router.get('/distribuidoras', authMiddleware, authorizeRoles('lojista'), produto
 // Produtos de uma loja específica (público)
 router.get('/loja/:id', produtosController.listarProdutosPorLoja);
 
+// Categorias de produto (público; antes de "/:id")
+router.get('/categorias', produtosController.listarCategorias);
+
 // CRUD público/admin
 router.get('/', produtosController.listarProdutos);
 router.get('/:id', produtosController.getProduto);

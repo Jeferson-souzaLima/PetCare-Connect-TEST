@@ -12,6 +12,7 @@ const PALAVRAS_POR_TIPO = {
 };
 const TIPOS_SERVICO = ['banho_tosa', 'saude', 'outros'];
 const ORDENS_PRODUTO = ['preco_asc', 'preco_desc'];
+const SLUG_CATEGORIA = /^[a-z0-9-]{1,60}$/;
 
 function lerTermo(query) {
     if (query.q === undefined) return { termo: null };
@@ -57,7 +58,19 @@ exports.filtrosProdutos = (query) => {
     // promocao=1: só produtos com promoção valendo (Ofertas Especiais), do maior desconto ao menor.
     const promocao = lerOpcao(query.promocao, ['1'], 'Filtro de promoção inválido.');
     if (promocao.erro) return { erro: promocao.erro };
-    return { ordem: ordem.valor, soPromocao: promocao.valor === '1', termo: condicaoTermo('p.nome', termo) };
+    // categoria=slug (ex.: racoes): só os produtos dessa categoria; slug que não existe não traz nada.
+    const categoria = query.categoria;
+    if (categoria !== undefined && categoria !== '' && (typeof categoria !== 'string' || !SLUG_CATEGORIA.test(categoria))) {
+        return { erro: 'Categoria inválida.' };
+    }
+    return {
+        ordem: ordem.valor,
+        soPromocao: promocao.valor === '1',
+        termo: condicaoTermo('p.nome', termo),
+        categoria: categoria
+            ? { sql: ' AND p.categoria_id = (SELECT c.id FROM categorias_produto c WHERE c.slug = ?)', valores: [categoria] }
+            : { sql: '', valores: [] }
+    };
 };
 
 exports.filtrosLojas = (query) => {
