@@ -43,13 +43,18 @@ function problemaNaPromocao({ preco, preco_promocional: promocional, promocao_at
     return null;
 }
 
+/** Id de categoria no formato certo (se ela existe, o controller confere no banco). */
+const categoriaNoFormato = (valor) => Number.isInteger(numero(valor)) && numero(valor) > 0;
+
 /**
  * Mensagem do primeiro problema encontrado, ou null quando está tudo certo.
- * Na edição (exigirEstoque false) o estoque pode ficar de fora: a loja mantém o atual.
+ * Na edição (exigirEstoque e exigirCategoria false) estoque e categoria podem ficar de fora
+ * (categoria vazia também): a loja mantém os atuais. Enviada, a categoria precisa ser válida.
  */
-function validarProduto(produto, { exigirEstoque = true } = {}) {
-    const { nome, preco, estoque, ativo } = produto;
+function validarProduto(produto, { exigirEstoque = true, exigirCategoria = true } = {}) {
+    const { nome, preco, estoque, ativo, categoria_id: categoria } = produto;
     if (!String(nome ?? '').trim()) return 'Informe o nome do produto.';
+    if ((!vazio(categoria) || exigirCategoria) && !categoriaNoFormato(categoria)) return 'Escolha a categoria do produto.';
     if (!precoValido(preco, ativo)) return 'Informe um preço maior que zero (ex.: 12,90).';
     // Obrigatório no cadastro: sem estoque o produto não aparece na vitrine nem pode ser comprado.
     if (estoque !== undefined || exigirEstoque) {

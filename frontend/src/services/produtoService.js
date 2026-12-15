@@ -27,3 +27,9 @@ export async function buscarProdutosDaLoja(lojaId) {
     const response = await axios.get(`${API_URL}/produtos/loja/${encodeURIComponent(lojaId)}`);
     return Array.isArray(response.data) ? response.data : [];
 }
+
+/** Categorias de produto ({ id, nome, slug }), na ordem da grade da home. */
+export async function buscarCategoriasProduto() {
+  const response = await axios.get(`${API_URL}/produtos/categorias`);
+  return Array.isArray(response.data) ? response.data : [];
+}

@@ -12,6 +12,7 @@ import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
 import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
+import { useCategoriasProduto } from "@/hooks/useCategoriasProduto";
 import { formatarData } from "@/utils/formatadores";
 import { FaTrash, FaImage } from "react-icons/fa";
 import { prepararImagens } from "@/utils/prepararImagem";
@@ -39,6 +40,8 @@ export default function ProdutosLojistaPage() {
   // Impulsionamento: { [produto_id]: data de fim } e o produto com a compra aberta.
   const { impulsionados, aVenda } = useMeusImpulsionamentos("produto");
   const [produtoImpulsionando, setProdutoImpulsionando] = useState(null);
+  const { categorias, erro: erroCategorias } = useCategoriasProduto();
+  const nomeDaCategoria = (id) => categorias?.find((categoria) => categoria.id === Number(id))?.nome;
 
   const [form, setForm] = useState({
     nome: "",
@@ -48,6 +51,7 @@ export default function ProdutosLojistaPage() {
     promocao_ate: "",
     estoque: "",
     ativo: 1,
+    categoria_id: "",
   });
 
   const [imagensFiles, setImagensFiles] = useState([]);
@@ -89,6 +93,7 @@ export default function ProdutosLojistaPage() {
       promocao_ate: "",
       estoque: "",
       ativo: 1,
+      categoria_id: "",
     });
     setImagensFiles([]);
     setPreviews([]);
@@ -98,7 +103,7 @@ export default function ProdutosLojistaPage() {
 
   const editarProduto = (produto) => {
     setProdutoEditando(produto);
-    setForm(produto);
+    setForm({ ...produto, categoria_id: produto.categoria_id ?? "" });
 
     setImagensFiles([]);
     setPreviews([]);
@@ -250,6 +255,7 @@ export default function ProdutosLojistaPage() {
 
   const produtosVisiveis = filtrarPorSelo(filtrarPorNome(produtos, busca), filtro, ESTOQUE);
   const filtrandoSemEstoque = filtro === "sem_estoque";
+  const produtosSemCategoria = produtos.filter((produto) => !produto.categoria_id).length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
@@ -264,6 +270,12 @@ export default function ProdutosLojistaPage() {
       {filtrandoSemEstoque && produtosVisiveis.length > 0 && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           Produtos sem estoque não aparecem para os clientes. Edite o produto e informe a nova quantidade para voltar à vitrine.
+        </p>
+      )}
+
+      {produtosSemCategoria > 0 && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {produtosSemCategoria === 1 ? "1 produto está" : `${produtosSemCategoria} produtos estão`} sem categoria. Edite e escolha a categoria: sem ela, o produto não aparece quando o cliente filtra por categoria.
         </p>
       )}
 
@@ -289,7 +301,7 @@ export default function ProdutosLojistaPage() {
               />
             }
             preco={<PrecoCatalogo item={produto} />}
-            detalhe={`${Number(produto.estoque) || 0} em estoque`}
+            detalhe={`${Number(produto.estoque) || 0} em estoque${categorias ? ` · ${nomeDaCategoria(produto.categoria_id) ?? "Sem categoria"}` : ""}`}
             selo={seloDoItem(produto, ESTOQUE)}
             destaque={<SeloImpulsionado ate={impulsionados[produto.id]} />}
             aoEditar={editarProduto}
@@ -315,7 +327,7 @@ export default function ProdutosLojistaPage() {
       {/* MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex justify-center items-center p-4">
-          <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-lg">
+          <div className="bg-white p-6 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-lg">
             <h2 className="text-xl font-bold mb-4 text-green-900">
               {produtoEditando ? "Editar Produto" : "Novo Produto"}
             </h2>
@@ -331,6 +343,24 @@ export default function ProdutosLojistaPage() {
                   className={CAMPO}
                   required
                 />
+              </label>
+
+              <label className={ROTULO}>
+                Categoria
+                <select
+                  value={form.categoria_id ?? ""}
+                  onChange={(e) => setForm({ ...form, categoria_id: e.target.value })}
+                  className={CAMPO}
+                  required
+                  disabled={!categorias}
+                >
+                  <option value="">{categorias ? "Escolha a categoria" : erroCategorias ? "Não foi possível carregar as categorias" : "Carregando..."}</option>
+                  {categorias?.map((categoria) => (
+                    <option key={categoria.id} value={categoria.id}>
+                      {categoria.nome}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <div className="grid grid-cols-2 gap-3">

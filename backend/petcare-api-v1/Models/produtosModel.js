@@ -43,7 +43,7 @@ exports.getAll = (callback) => {
 // LISTAR PRODUTOS PAGINADOS (HOME)
 // DISTRIBUÍDOS ENTRE LOJAS
 // ===============================
-// filtros (opcional): { ordem: 'preco_asc' | 'preco_desc' | null, soPromocao, termo: { sql, valores } }
+// filtros (opcional): { ordem: 'preco_asc' | 'preco_desc' | null, soPromocao, termo: { sql, valores }, categoria: { sql, valores } }
 exports.getPaginados = (page, limit, filtros, callback) => {
 
     if (typeof filtros === 'function') {
@@ -52,7 +52,10 @@ exports.getPaginados = (page, limit, filtros, callback) => {
     }
 
     const offset = (page - 1) * limit;
-    const termo = filtros.termo ?? { sql: '', valores: [] };
+    const busca = filtros.termo ?? { sql: '', valores: [] };
+    const categoria = filtros.categoria ?? { sql: '', valores: [] };
+    // Busca por nome e categoria somam no mesmo WHERE (os parâmetros na mesma ordem).
+    const termo = { sql: busca.sql + categoria.sql, valores: [...busca.valores, ...categoria.valores] };
     const ordemPreco = { preco_asc: 'ASC', preco_desc: 'DESC' }[filtros.ordem];
     // Só ofertas: promoção valendo, do maior desconto ao menor (sem ordem de preço pedida).
     const promocao = filtros.soPromocao ? ` AND ${promocaoVigenteSql('p.')}` : '';
@@ -228,14 +231,14 @@ exports.getById = (id, callback) => {
 // ===============================
 exports.create = (produto, callback) => {
 
-    const { nome, descricao, preco, preco_promocional = null, promocao_ate = null, estoque, ativo, loja_id } = produto;
+    const { nome, descricao, preco, preco_promocional = null, promocao_ate = null, estoque, ativo, loja_id, categoria_id } = produto;
 
     const query = `
-        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
-    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id], callback);
+    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id], callback);
 };
 
 //
@@ -243,8 +246,8 @@ exports.create = (produto, callback) => {
 // ATUALIZAR
 // ===============================
 // Campos opcionais da edição: undefined mantém o valor atual (o estoque, para não desfazer
-// as baixas das vendas; a promoção, quando a tela não a enviou).
-const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque'];
+// as baixas das vendas; a promoção e a categoria, quando a tela não as enviou).
+const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque', 'categoria_id'];
 
 exports.update = (id, dados, callback) => {
 
@@ -264,6 +267,15 @@ exports.update = (id, dados, callback) => {
 // ===============================
 // DELETAR
 // ===============================
+/** Categorias de produto, na ordem da grade (as 7 primeiras vão para a home). */
+exports.listarCategorias = (callback) => {
+    db.query('SELECT id, nome, slug FROM categorias_produto ORDER BY ordem, id', callback);
+};
+
+exports.categoriaExiste = (id, callback) => {
+    db.query('SELECT id FROM categorias_produto WHERE id = ? LIMIT 1', [id], (err, linhas) => (err ? callback(err) : callback(null, linhas.length > 0)));
+};
+
 exports.delete = (id, callback) => {
     db.query('DELETE FROM produtos WHERE id = ?', [id], callback);
 };
@@ -324,6 +336,7 @@ exports.getByLojaId = (lojaId, callback) => {
             ${promocaoVigenteSql('p.')} AS promocao_vigente,
             p.estoque,
             p.ativo,
+            p.categoria_id,
             p.loja_id,
 
             l.id AS loja_id,
@@ -575,6 +588,8 @@ function agruparProdutos(results) {
                     promocao_vigente: Number(row.promocao_vigente) === 1
                 });
             }
+            // Lista do lojista: a categoria (null nos produtos cadastrados antes das categorias).
+            if (row.categoria_id !== undefined) produtosMap[row.produto_id].categoria_id = row.categoria_id;
             // Só a consulta de um produto (getById) traz se a loja faz entrega e recebe online.
             if (row.loja_entrega_ativa !== undefined) {
                 produtosMap[row.produto_id].loja.entrega_ativa = Number(row.loja_entrega_ativa) === 1;

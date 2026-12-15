@@ -232,7 +232,7 @@ export const ARTIGOS_AJUDA = [
     topico: "catalogo",
     pergunta: "Como cadastro um produto?",
     resposta: [
-      "Em Produtos, clique em Novo Produto, preencha nome, descrição, preço e estoque e salve.",
+      "Em Produtos, clique em Novo Produto, preencha nome, categoria, descrição, preço e estoque e salve. A categoria é o que leva o produto para os atalhos de categoria da página inicial (Rações, Petiscos...).",
       "Você pode enviar até 10 imagens por vez, de até 5 MB cada, e escolher qual delas é a principal. A imagem principal aparece nas buscas e na vitrine da loja.",
     ],
     link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },

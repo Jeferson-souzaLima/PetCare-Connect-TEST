@@ -15,7 +15,7 @@ const { validarProduto, promocaoParaGravar } = require('../utils/validarCatalogo
 const { camposPrecoSql, precoVigenteSql, promocaoVigenteSql } = require('../utils/vitrineProduto');
 
 const chamar = (fn) => new Promise((resolve) => fn(() => resolve()));
-const base = { nome: 'Ração', preco: '100.00', estoque: 3 };
+const base = { nome: 'Ração', preco: '100.00', estoque: 3, categoria_id: 4 };
 
 test('promoção vale com preço menor que o normal e até o último dia (inclusive)', () => {
     const condicao = promocaoVigenteSql('p.');
@@ -39,7 +39,7 @@ test('validação da promoção', () => {
         assert.match(validarProduto({ ...base, preco_promocional: '50', promocao_ate: data }), /data válida/, data);
     }
     // A edição sem estoque ainda confere a promoção.
-    assert.match(validarProduto({ nome: 'Ração', preco: 10, preco_promocional: 12 }, { exigirEstoque: false }), /menor/);
+    assert.match(validarProduto({ nome: 'Ração', preco: 10, preco_promocional: 12 }, { exigirEstoque: false, exigirCategoria: false }), /menor/);
 });
 
 test('promoção para gravar: ausente mantém, vazia tira, preenchida grava', () => {
@@ -53,6 +53,7 @@ test('cadastro e edição gravam a promoção; edição sem os campos mantém a 
     const consultas = simularBanco(t, db, [
         [/^\s*INSERT INTO produtos/, { insertId: 9 }],
         [/^\s*UPDATE produtos/, { affectedRows: 1 }],
+        [/FROM categorias_produto/, [{ id: 4 }]],
         [/FROM produtos/, [{ produto_id: 1, loja_id: 2, ativo: 1 }]]
     ]);
 
@@ -67,8 +68,8 @@ test('cadastro e edição gravam a promoção; edição sem os campos mantém a 
     assert.deepEqual(insert.values.slice(0, 5), ['Ração', undefined, '100.00', 79.9, '2026-12-31']);
 
     const [tira, mantem] = consultas.filter((c) => /^UPDATE produtos/.test(c.sql));
-    assert.match(tira.sql, /preco_promocional = \?, promocao_ate = \?, estoque = \?/);
-    assert.deepEqual(tira.values, ['Ração', undefined, '100.00', null, null, 3, 1, '1']);
+    assert.match(tira.sql, /preco_promocional = \?, promocao_ate = \?, estoque = \?, categoria_id = \?/);
+    assert.deepEqual(tira.values, ['Ração', undefined, '100.00', null, null, 3, 4, 1, '1']);
     assert.doesNotMatch(mantem.sql, /preco_promocional|promocao_ate|estoque/);
 });
 

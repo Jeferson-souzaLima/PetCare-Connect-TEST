@@ -81,6 +81,24 @@ exports.getProduto = (req, res) => {
 // ===============================
 // CRIAR PRODUTO (LOJISTA)
 // ===============================
+/** Categorias de produto (público): { id, nome, slug }, na ordem da grade da home. */
+exports.listarCategorias = (req, res) => {
+    produtosModel.listarCategorias((err, categorias) => {
+        if (err) return responderErroInterno(res, err, "produtosController.listarCategorias");
+        res.json(categorias);
+    });
+};
+
+/** Segue só se a categoria enviada existe (sem categoria no corpo, segue direto). */
+function conferirCategoria(res, categoriaId, contexto, seguir) {
+    if (categoriaId === undefined) return seguir();
+    produtosModel.categoriaExiste(Number(categoriaId), (err, existe) => {
+        if (err) return responderErroInterno(res, err, contexto);
+        if (!existe) return res.status(400).json({ mensagem: 'Categoria inválida.' });
+        return seguir();
+    });
+}
+
 exports.criarProduto = (req, res) => {
 
     const loja_id = req.usuario.loja_id;
@@ -103,15 +121,18 @@ exports.criarProduto = (req, res) => {
         preco,
         ...promocaoParaGravar(req.body),
         estoque,
-        ativo: ativo ?? 1
+        ativo: ativo ?? 1,
+        categoria_id: Number(req.body.categoria_id)
     };
 
-    produtosModel.create(novoProduto, (err, result) => {
-        if (err) return responderErroInterno(res, err, "produtosController.criarProduto");
+    conferirCategoria(res, req.body.categoria_id, "produtosController.criarProduto", () => {
+        produtosModel.create(novoProduto, (err, result) => {
+            if (err) return responderErroInterno(res, err, "produtosController.criarProduto");
 
-        res.status(201).json({
-            mensagem: 'Produto criado com sucesso!',
-            id: result.insertId
+            res.status(201).json({
+                mensagem: 'Produto criado com sucesso!',
+                id: result.insertId
+            });
         });
     });
 };
@@ -127,7 +148,7 @@ exports.atualizarProduto = (req, res) => {
 
     // Sem "estoque" no corpo, o estoque atual fica como está (as vendas podem tê-lo mudado
     // desde que a tela do lojista foi aberta).
-    const problema = validarProduto(req.body, { exigirEstoque: false });
+    const problema = validarProduto(req.body, { exigirEstoque: false, exigirCategoria: false });
     if (problema) {
         return res.status(400).json({ mensagem: problema });
     }
@@ -144,12 +165,16 @@ exports.atualizarProduto = (req, res) => {
         }
 
         const { nome, descricao, preco, estoque, ativo } = req.body;
-        const dados = { nome, descricao, preco, estoque, ativo, ...promocaoParaGravar(req.body) };
+        // Sem categoria (ou vazia, como num produto antigo ativado/desativado na lista): mantém a atual.
+        const categoria_id = [undefined, null, ''].includes(req.body.categoria_id) ? undefined : Number(req.body.categoria_id);
+        const dados = { nome, descricao, preco, estoque, ativo, ...promocaoParaGravar(req.body), categoria_id };
 
-        produtosModel.update(produtoId, dados, (err) => {
-            if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
+        conferirCategoria(res, categoria_id, "produtosController.atualizarProduto", () => {
+            produtosModel.update(produtoId, dados, (err) => {
+                if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
 
-            res.status(200).json({ mensagem: 'Produto atualizado com sucesso!' });
+                res.status(200).json({ mensagem: 'Produto atualizado com sucesso!' });
+            });
         });
     });
 };
