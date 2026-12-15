@@ -13,7 +13,8 @@ const CARD_PRODUTO = { larguraItem: "w-40 sm:w-48", alturaEsqueleto: "h-60" };
 const CARD_SERVICO = { larguraItem: "w-80 max-w-[85vw]", alturaEsqueleto: "h-24" };
 
 /**
- * Seções da home, entre os cards de destaque e o feed. Vitrines (fundo verde, cada uma com regra
+ * Seções da home, entre os cards de destaque e o feed. Destaques da Semana vem primeiro, para
+ * aparecer produto logo na primeira tela (como no mockup). Vitrines (fundo verde, cada uma com regra
  * real): Destaques da Semana, Ofertas Especiais, Mais pedidos e Mais agendados; as duas últimas
  * só aparecem quando há vendas/agendamentos no período. Comuns: Lojas e Serviços disponíveis.
  */
@@ -29,17 +30,6 @@ export function SecoesConteudoHome() {
   return (
     <>
       <FaixaHome
-        titulo={lojas.perto ? "Lojas perto de você" : "Lojas parceiras"}
-        icone={Store}
-        verMais="/lojas"
-        faixa={lojas}
-        larguraItem="w-[22rem] max-w-[86vw]"
-        alturaEsqueleto="h-24"
-        vazio="Ainda não há lojas para mostrar."
-        aoTentarDeNovo={tentarDeNovo}
-        renderItem={(loja) => <LojaCard loja={loja} className="h-full" />}
-      />
-      <FaixaHome
         titulo="Destaques da Semana"
         destaque
         icone={Star}
@@ -49,6 +39,17 @@ export function SecoesConteudoHome() {
         vazio="Ainda não há produtos para mostrar."
         aoTentarDeNovo={destaques.tentarDeNovo}
         renderItem={(produto) => <ProdutoCardHome produto={produto} />}
+      />
+      <FaixaHome
+        titulo={lojas.perto ? "Lojas perto de você" : "Lojas parceiras"}
+        icone={Store}
+        verMais="/lojas"
+        faixa={lojas}
+        larguraItem="w-[22rem] max-w-[86vw]"
+        alturaEsqueleto="h-24"
+        vazio="Ainda não há lojas para mostrar."
+        aoTentarDeNovo={tentarDeNovo}
+        renderItem={(loja) => <LojaCard loja={loja} className="h-full" />}
       />
       <OfertasEspeciais />
       {maisPedidos.estado === "ok" && (

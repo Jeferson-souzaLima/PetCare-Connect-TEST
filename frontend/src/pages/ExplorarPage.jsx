@@ -11,12 +11,34 @@ import { useAuth } from "@/hooks/useAuth";
 import { useListaExplorar } from "@/hooks/useListaExplorar";
 import { useLocalizacao } from "@/hooks/useLocalizacao";
 import { useImpulsionados } from "@/hooks/useImpulsionados";
+import { useCategoriasProduto } from "@/hooks/useCategoriasProduto";
 import { BannerPatrocinado } from "@/components/servicos/BannerPatrocinado";
 import { BannerProdutoPatrocinado } from "@/components/cards/BannerProdutoPatrocinado";
 import { FILTROS_EXPLORAR, TIPOS_EXPLORAR, filtrosDaUrl } from "@/utils/explorar";
 import { rotuloLocalizacao } from "@/utils/localizacao";
 
 const ESPERA_DIGITACAO_MS = 350;
+
+const CHIP = "inline-flex min-h-[36px] shrink-0 items-center rounded-pc-pill border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700 focus-visible:ring-offset-2";
+const CHIP_ATIVO = "border-pc-verde-700 bg-pc-verde-100 text-pc-verde-900";
+const CHIP_LIVRE = "border-black/10 bg-white text-pc-texto-suave hover:bg-pc-verde-100";
+
+/** Categorias de produto em chips (todas, inclusive as que não cabem na grade da home). */
+function CategoriasProduto({ categorias, ativa, aoEscolher }) {
+  if (!categorias?.length) return null;
+  return (
+    <fieldset className="mt-3">
+      <legend className="sr-only">Categoria</legend>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {[{ slug: "", nome: "Todas as categorias" }, ...categorias].map(({ slug, nome }) => (
+          <button key={slug || "todas"} type="button" aria-pressed={ativa === slug} onClick={() => aoEscolher(slug)} className={`${CHIP} ${ativa === slug ? CHIP_ATIVO : CHIP_LIVRE}`}>
+            {nome}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function Lista({ tipo, lista }) {
   const props = { onCarregarMais: lista.carregarMais, temMais: lista.temMais, carregandoMais: lista.carregandoMais };
@@ -65,6 +87,9 @@ export default function ExplorarPage({ tipo }) {
   const filtro = FILTROS_EXPLORAR[tipo];
   const valorFiltro = filtros[filtro.parametro] ?? "";
   const lista = useListaExplorar(tipo, { termo: termoUrl, filtros, localizacao });
+  const { categorias } = useCategoriasProduto();
+  const categoria = tipo === "produtos" ? filtros.categoria ?? "" : "";
+  const nomeCategoria = categorias?.find((c) => c.slug === categoria)?.nome;
 
   // Atualiza um parâmetro da URL mantendo os outros (busca e filtro andam juntos).
   const trocarParametro = useCallback(
@@ -109,7 +134,7 @@ export default function ExplorarPage({ tipo }) {
       <HomeHeader busca={false} />
 
       <main className="mx-auto max-w-pc-pagina px-4 pb-10 pt-5 md:px-6">
-        <h1 className="text-2xl font-bold">{config.titulo}</h1>
+        <h1 className="text-2xl font-bold">{nomeCategoria ?? config.titulo}</h1>
 
         <nav aria-label="Tipo de conteúdo" className="mt-3 flex gap-2 overflow-x-auto">
           {Object.entries(TIPOS_EXPLORAR).map(([chave, { titulo, rota }]) => (
@@ -154,6 +179,8 @@ export default function ExplorarPage({ tipo }) {
           )}
         </form>
 
+        {tipo === "produtos" && <CategoriasProduto categorias={categorias} ativa={categoria} aoEscolher={(slug) => trocarParametro("categoria", slug)} />}
+
         <fieldset className="mt-3">
           <legend className="sr-only">{filtro.rotulo}</legend>
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -165,9 +192,7 @@ export default function ExplorarPage({ tipo }) {
                   type="button"
                   aria-pressed={ativo}
                   onClick={() => trocarParametro(filtro.parametro, valor)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center rounded-pc-pill border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700 focus-visible:ring-offset-2 ${
-                    ativo ? "border-pc-verde-700 bg-pc-verde-100 text-pc-verde-900" : "border-black/10 bg-white text-pc-texto-suave hover:bg-pc-verde-100"
-                  }`}
+                  className={`${CHIP} ${ativo ? CHIP_ATIVO : CHIP_LIVRE}`}
                 >
                   {rotulo}
                 </button>
@@ -202,7 +227,16 @@ export default function ExplorarPage({ tipo }) {
 
           {lista.estado === "vazio" && (
             <div className="rounded-pc-card bg-white p-6 text-center shadow-pc-card">
-              <p className="font-semibold">{config.vazio}</p>
+              <p className="font-semibold">{categoria ? "Ainda não temos produtos nesta categoria." : config.vazio}</p>
+              {categoria && (
+                <button
+                  type="button"
+                  onClick={() => trocarParametro("categoria", "")}
+                  className="mt-3 text-sm font-semibold text-pc-verde-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700"
+                >
+                  Ver todos os produtos
+                </button>
+              )}
               {termoUrl && (
                 <button
                   type="button"
@@ -215,7 +249,7 @@ export default function ExplorarPage({ tipo }) {
             </div>
           )}
 
-          {lista.estado === "ok" && TIPO_PATROCINADO[tipo] && !termoUrl && !valorFiltro && <Patrocinados key={tipo} tipo={TIPO_PATROCINADO[tipo]} />}
+          {lista.estado === "ok" && TIPO_PATROCINADO[tipo] && !termoUrl && !valorFiltro && !categoria && <Patrocinados key={tipo} tipo={TIPO_PATROCINADO[tipo]} />}
           {lista.estado === "ok" && <Lista tipo={tipo} lista={lista} />}
         </div>
       </main>

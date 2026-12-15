@@ -19,6 +19,15 @@ test("filtrosDaUrl: só aceita os filtros e valores daquele tipo", () => {
   assert.deepEqual(filtrosDaUrl("produtos", url("ordem=")), {});
 });
 
+test("filtrosDaUrl: categoria só em Produtos, com slug válido, e vai para a API junto com a ordem", () => {
+  const url = (s) => new URLSearchParams(s);
+  assert.deepEqual(filtrosDaUrl("produtos", url("categoria=racoes&ordem=preco_asc")), { ordem: "preco_asc", categoria: "racoes" });
+  assert.deepEqual(filtrosDaUrl("produtos", url("categoria=RAÇÕES")), {});
+  assert.deepEqual(filtrosDaUrl("servicos", url("categoria=racoes")), {});
+  assert.deepEqual(parametrosDaLista({ termo: "", filtros: { categoria: "racoes", ordem: "ofertas" } }), { categoria: "racoes", promocao: "1" });
+  assert.equal(fonteDaLista({ termo: "", filtros: { categoria: "racoes" }, localizacao: { latitude: 1, longitude: 1 } }), "filtrada");
+});
+
 test("parametrosDaLista: texto (2+ letras) e filtros vão para a API", () => {
   assert.deepEqual(parametrosDaLista({ termo: " ração ", filtros: { ordem: "preco_asc" } }), { q: "ração", ordem: "preco_asc" });
   assert.deepEqual(parametrosDaLista({ termo: "r", filtros: {} }), {});
