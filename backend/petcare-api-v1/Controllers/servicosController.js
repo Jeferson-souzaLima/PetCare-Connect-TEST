@@ -3,7 +3,7 @@ const { responderErroInterno, responderErroDoServico } = require('../utils/erroI
 const { trocarImagem, removerImagemDoRegistro } = require('../Services/imagensCatalogoService');
 const { removerImagem } = require('../utils/imagens');
 const { filtrosServicos } = require('../utils/filtrosCatalogo');
-const { validarServico } = require('../utils/validarCatalogo');
+const { servicoNovoParaGravar, validarServico } = require('../utils/validarCatalogo');
 const { normalizarFicha } = require('../utils/fichaTecnica');
 const { CAMPOS_SERVICO } = require('../Config/fichaTecnica');
 
@@ -91,29 +91,12 @@ exports.criarServico = (req, res) => {
         return res.status(403).json({ message: "Loja não identificada." });
     }
 
-    const { nome, descricao, preco, duracao_min, ativo } = req.body;
-
-    const problema = validarServico(req.body);
-    if (problema) {
-        return res.status(400).json({ message: problema, mensagem: problema });
-    }
-    // Sem ficha no corpo, as espécies atendidas (obrigatórias) faltam e o cadastro é recusado.
-    const ficha = fichaParaGravar(req.body.ficha ?? {});
-    if (ficha.erro) {
-        return res.status(400).json({ message: ficha.erro, mensagem: ficha.erro });
+    const { servico, erro } = servicoNovoParaGravar(req.body);
+    if (erro) {
+        return res.status(400).json({ message: erro, mensagem: erro });
     }
 
-    const novoServico = {
-        loja_id: lojaId, // vem do token (seguro)
-        nome,
-        descricao,
-        preco,
-        duracao_min,
-        ativo: ativo ?? 1,
-        ficha: ficha.ficha
-    };
-
-    Servicos.create(novoServico, (err, result) => {
+    Servicos.create({ ...servico, loja_id: lojaId }, (err, result) => { // loja vem do token
         if (err) return responderErroInterno(res, err, "servicosController.criarServico");
 
         res.status(201).json({

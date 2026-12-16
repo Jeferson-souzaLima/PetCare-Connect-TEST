@@ -78,7 +78,7 @@ test("ficha do produto: marca e conteúdo, campos da categoria e a embalagem por
 
 test("formulário: produto do banco vira campos editáveis; novo começa vazio", () => {
   assert.deepEqual(fichaDoProdutoNoForm({ marca: "Golden", conteudo_valor: "15.00", conteudo_unidade: "kg", codigo_barras: null, peso_kg: "0.350", ficha: { especies: ["Gato"] } }), {
-    marca: "Golden", conteudo_valor: "15", conteudo_unidade: "kg", codigo_barras: "", peso_kg: "0.35",
+    sku: "", marca: "Golden", conteudo_valor: "15", conteudo_unidade: "kg", codigo_barras: "", peso_kg: "0.35",
     altura_cm: "", largura_cm: "", comprimento_cm: "", ficha: { especies: ["Gato"] },
   });
   assert.deepEqual(fichaDoProdutoNoForm({}).ficha, {}, "produto antigo sem ficha");

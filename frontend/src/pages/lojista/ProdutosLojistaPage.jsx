@@ -9,6 +9,7 @@ import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/c
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CamposPromocao } from "@/components/lojista/catalogo/CamposPromocao";
 import { CamposFichaTecnica } from "@/components/lojista/catalogo/CamposFichaTecnica";
+import { ModalImportacao } from "@/components/lojista/catalogo/ModalImportacao";
 import { CamposEmbalagem, CamposMarcaConteudo } from "@/components/lojista/catalogo/CamposComunsProduto";
 import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
@@ -53,6 +54,7 @@ export default function ProdutosLojistaPage() {
   const [showModal, setShowModal] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [produtoEditando, setProdutoEditando] = useState(null);
+  const [importando, setImportando] = useState(false);
   // Impulsionamento: { [produto_id]: data de fim } e o produto com a compra aberta.
   const { impulsionados, aVenda } = useMeusImpulsionamentos("produto");
   const [produtoImpulsionando, setProdutoImpulsionando] = useState(null);
@@ -262,13 +264,14 @@ export default function ProdutosLojistaPage() {
   const produtosVisiveis = filtrarPorSelo(filtrarPorNome(produtos, busca), filtro, ESTOQUE);
   const filtrandoSemEstoque = filtro === "sem_estoque";
   const produtosSemCategoria = produtos.filter((produto) => !produto.categoria_id).length;
+  const produtosSemFoto = produtos.filter((produto) => !produto.imagens?.length).length;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
 
       <CabecalhoCatalogo titulo="Meus Produtos" subtitulo="Gerencie os produtos da sua loja." imagem="/midia/site/lojista/produtos.webp" />
       <RetornoImpulsionamento />
-      <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." />
+      <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." aoImportar={() => setImportando(true)} />
 
       {produtos.length > 0 && (
         <FiltrosCatalogo filtros={FILTROS_PRODUTO} contagem={contarPorSelo(produtos, ESTOQUE)} ativo={filtro} aoFiltrar={filtrar} />
@@ -276,6 +279,12 @@ export default function ProdutosLojistaPage() {
       {filtrandoSemEstoque && produtosVisiveis.length > 0 && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           Produtos sem estoque não aparecem para os clientes. Edite o produto e informe a nova quantidade para voltar à vitrine.
+        </p>
+      )}
+
+      {produtosSemFoto > 0 && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          {produtosSemFoto === 1 ? "1 produto está" : `${produtosSemFoto} produtos estão`} sem foto e não pode{produtosSemFoto === 1 ? "" : "m"} ser ativado{produtosSemFoto === 1 ? "" : "s"}. Edite, adicione uma foto e ative.
         </p>
       )}
 
@@ -307,7 +316,12 @@ export default function ProdutosLojistaPage() {
               />
             }
             preco={<PrecoCatalogo item={produto} />}
-            detalhe={`${Number(produto.estoque) || 0} em estoque${categorias ? ` · ${nomeDaCategoria(produto.categoria_id) ?? "Sem categoria"}` : ""}`}
+            detalhe={[
+              `${Number(produto.estoque) || 0} em estoque`,
+              categorias && (nomeDaCategoria(produto.categoria_id) ?? "Sem categoria"),
+              produto.sku && `SKU ${produto.sku}`,
+              !produto.imagens?.length && "Sem foto",
+            ].filter(Boolean).join(" · ")}
             selo={seloDoItem(produto, ESTOQUE)}
             destaque={<SeloImpulsionado ate={impulsionados[produto.id]} />}
             aoEditar={editarProduto}
@@ -320,6 +334,8 @@ export default function ProdutosLojistaPage() {
       </ListaCatalogo>
 
       <DicaCatalogo texto="Mantenha seus produtos sempre atualizados para oferecer a melhor experiência aos clientes." />
+
+      {importando && <ModalImportacao tipo="produtos" aoFechar={() => setImportando(false)} aoImportar={carregarProdutos} />}
 
       {produtoImpulsionando && (
         <ModalImpulsionar

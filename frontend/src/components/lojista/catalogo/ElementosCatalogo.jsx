@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Info, Plus, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileSpreadsheet, Info, Plus, Search } from "lucide-react";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
 
@@ -21,28 +21,43 @@ export function CabecalhoCatalogo({ titulo, subtitulo, imagem }) {
 }
 
 /** Botão de novo item e busca na lista (lado a lado também no celular). */
-export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder }) {
+/** Botão "Novo", busca e (opcional) o atalho para importar por planilha. */
+export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder, aoImportar }) {
   return (
-    <div className="flex gap-2 sm:gap-3">
-      <button
-        type="button"
-        onClick={aoNovo}
-        className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-pc-pill bg-pc-verde-900 px-4 font-semibold text-white hover:bg-pc-verde-700 sm:gap-2 sm:px-6 ${FOCO}`}
-      >
-        <Plus size={22} aria-hidden="true" />
-        {rotuloNovo}
-      </button>
-      <label className="relative min-w-0 flex-1">
-        <span className="sr-only">{placeholder}</span>
-        <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pc-texto-suave" />
-        <input
-          type="search"
-          value={busca}
-          onChange={(evento) => aoBuscar(evento.target.value)}
-          placeholder={placeholder}
-          className="h-12 w-full rounded-pc-pill border border-gray-200 bg-white pl-10 pr-3 text-sm text-pc-texto shadow-pc-card placeholder:text-pc-texto-suave focus:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700 sm:text-base"
-        />
-      </label>
+    <div className="space-y-2">
+      <div className="flex gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={aoNovo}
+          className={`inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-pc-pill bg-pc-verde-900 px-4 font-semibold text-white hover:bg-pc-verde-700 sm:gap-2 sm:px-6 ${FOCO}`}
+        >
+          <Plus size={22} aria-hidden="true" />
+          {rotuloNovo}
+        </button>
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">{placeholder}</span>
+          <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-pc-texto-suave" />
+          <input
+            type="search"
+            value={busca}
+            onChange={(evento) => aoBuscar(evento.target.value)}
+            placeholder={placeholder}
+            className="h-12 w-full rounded-pc-pill border border-gray-200 bg-white pl-10 pr-3 text-sm text-pc-texto shadow-pc-card placeholder:text-pc-texto-suave focus:outline-none focus-visible:ring-2 focus-visible:ring-pc-verde-700 sm:text-base"
+          />
+        </label>
+      </div>
+      {aoImportar && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={aoImportar}
+            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-pc-pill px-3 text-sm font-semibold text-pc-verde-700 hover:bg-pc-verde-100 ${FOCO}`}
+          >
+            <FileSpreadsheet size={18} aria-hidden="true" />
+            Importar planilha
+          </button>
+        </div>
+      )}
     </div>
   );
 }

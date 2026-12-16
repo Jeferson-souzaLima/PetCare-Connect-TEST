@@ -4,10 +4,17 @@ const produtosController = require('../Controllers/produtosController');
 const upload = require('../middlewares/uploadMiddleware');
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
+const uploadPlanilha = require('../middlewares/uploadPlanilha');
+const importacao = require('../Controllers/importacaoCatalogoController');
 
 // Produtos específicos do lojista/distribuidoras
 router.get('/meus', authMiddleware, authorizeRoles('lojista'), produtosController.listarMeusProdutos);
 router.get('/distribuidoras', authMiddleware, authorizeRoles('lojista'), produtosController.listarProdutosDistribuidoras);
+
+// Importação por planilha (lojista): modelo, prévia (nada é gravado) e importação
+router.get('/importacao/modelo', authMiddleware, authorizeRoles('lojista'), importacao.modelo('produtos'));
+router.post('/importacao/previa', authMiddleware, authorizeRoles('lojista'), uploadPlanilha, importacao.previa('produtos'));
+router.post('/importacao', authMiddleware, authorizeRoles('lojista'), uploadPlanilha, importacao.importar('produtos'));
 
 // Produtos de uma loja específica (público)
 router.get('/loja/:id', produtosController.listarProdutosPorLoja);

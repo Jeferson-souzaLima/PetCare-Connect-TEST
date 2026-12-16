@@ -122,7 +122,7 @@ test('cadastro do produto exige a ficha e grava os campos da categoria escolhida
     const inserts = consultas.filter((c) => /^INSERT INTO produtos/.test(c.sql));
     assert.equal(inserts.length, 1, 'só o válido é gravado');
     const valores = inserts[0].values;
-    assert.deepEqual(valores.slice(9), ['Golden', 15, 'kg', '4006381333931', null, null, null, null, '{"especies":["Gato"],"sabor":"Salmão"}']);
+    assert.deepEqual(valores.slice(9), [null, 'Golden', 15, 'kg', '4006381333931', null, null, null, null, '{"especies":["Gato"],"sabor":"Salmão"}']);
 });
 
 test('edição: ficha nula mantém a atual; enviada, segue a categoria atual ou a nova', async (t) => {

@@ -65,7 +65,7 @@ test('cadastro e edição gravam a promoção; edição sem os campos mantém a 
     });
 
     const [insert] = consultas.filter((c) => /^INSERT INTO produtos/.test(c.sql));
-    assert.deepEqual(insert.values.slice(0, 5), ['Ração', undefined, '100.00', 79.9, '2026-12-31']);
+    assert.deepEqual(insert.values.slice(0, 5), ['Ração', null, '100.00', 79.9, '2026-12-31']);
 
     const [tira, mantem] = consultas.filter((c) => /^UPDATE produtos/.test(c.sql));
     assert.match(tira.sql, /preco_promocional = \?, promocao_ate = \?, estoque = \?, categoria_id = \?/);

@@ -5,7 +5,7 @@ const { marcarMaisVendidos } = require('../Services/maisVendidosService');
 const r2Storage = require('../Services/r2Storage');
 const { adicionarImagensAoProduto } = require('../Services/imagensCatalogoService');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
-const { fichaComumDoProduto, promocaoParaGravar, validarProduto } = require('../utils/validarCatalogo');
+const { fichaComumDoProduto, produtoNovoParaGravar, promocaoParaGravar, validarProduto } = require('../utils/validarCatalogo');
 const { normalizarFicha } = require('../utils/fichaTecnica');
 const { CAMPOS_POR_CATEGORIA, ESPECIES_CAMPO, UNIDADES_CONTEUDO, camposDoProduto } = require('../Config/fichaTecnica');
 const { filtrosProdutos } = require('../utils/filtrosCatalogo');
@@ -96,6 +96,10 @@ exports.camposFichaTecnica = (req, res) => {
     res.json({ unidades: UNIDADES_CONTEUDO, especies: ESPECIES_CAMPO, porCategoria: CAMPOS_POR_CATEGORIA });
 };
 
+/** SKU repetido na loja (índice único loja_id + sku). */
+const SKU_REPETIDO = 'Já existe um produto com esse código interno (SKU) na sua loja.';
+const skuRepetido = (err) => err?.code === 'ER_DUP_ENTRY';
+
 /** Segue com a categoria { id, slug } se ela existe (sem categoria, segue com null). */
 function carregarCategoria(res, categoriaId, contexto, seguir) {
     if (categoriaId === undefined || categoriaId === null) return seguir(null);
@@ -120,35 +124,18 @@ exports.criarProduto = (req, res) => {
         return res.status(403).json({ mensagem: 'Loja não identificada.' });
     }
 
-    const { nome, descricao, preco, estoque, ativo } = req.body;
-
+    // Confere o básico (e o formato da categoria) antes de ir ao banco buscar a categoria.
     const problema = validarProduto(req.body);
     if (problema) {
         return res.status(400).json({ mensagem: problema });
     }
-    const comum = fichaComumDoProduto(req.body);
-    if (comum.erro) {
-        return res.status(400).json({ mensagem: comum.erro });
-    }
-
-    const novoProduto = {
-        loja_id: loja_id, // vem do token
-        nome,
-        descricao,
-        preco,
-        ...promocaoParaGravar(req.body),
-        estoque,
-        ativo: ativo ?? 1,
-        categoria_id: Number(req.body.categoria_id),
-        ...comum.dados
-    };
 
     carregarCategoria(res, req.body.categoria_id, "produtosController.criarProduto", (categoria) => {
-        // Sem ficha no corpo, as espécies (obrigatórias) faltam e o cadastro é recusado.
-        const ficha = fichaParaGravar(req.body.ficha ?? {}, categoria);
-        if (ficha.erro) return res.status(400).json({ mensagem: ficha.erro });
+        const { produto, erro } = produtoNovoParaGravar(req.body, categoria);
+        if (erro) return res.status(400).json({ mensagem: erro });
 
-        produtosModel.create({ ...novoProduto, ficha: ficha.ficha }, (err, result) => {
+        produtosModel.create({ ...produto, loja_id }, (err, result) => { // loja vem do token
+            if (skuRepetido(err)) return res.status(409).json({ mensagem: SKU_REPETIDO });
             if (err) return responderErroInterno(res, err, "produtosController.criarProduto");
 
             res.status(201).json({
@@ -192,6 +179,11 @@ exports.atualizarProduto = (req, res) => {
             return res.status(403).json({ mensagem: 'Você não pode alterar este produto.' });
         }
 
+        // Produto sem foto (como os importados por planilha) só entra na vitrine depois de ganhar uma.
+        if (produto.ativo !== 1 && Number(req.body.ativo) === 1 && produto.imagens.length === 0) {
+            return res.status(400).json({ mensagem: 'Adicione uma foto ao produto antes de ativá-lo.' });
+        }
+
         const { nome, descricao, preco, estoque, ativo } = req.body;
         // Sem categoria (ou vazia, como num produto antigo ativado/desativado na lista): mantém a atual.
         const categoria_id = [undefined, null, ''].includes(req.body.categoria_id) ? undefined : Number(req.body.categoria_id);
@@ -207,6 +199,7 @@ exports.atualizarProduto = (req, res) => {
             }
 
             produtosModel.update(produtoId, dados, (err) => {
+                if (skuRepetido(err)) return res.status(409).json({ mensagem: SKU_REPETIDO });
                 if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
 
                 res.status(200).json({ mensagem: 'Produto atualizado com sucesso!' });

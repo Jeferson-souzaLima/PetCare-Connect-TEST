@@ -239,18 +239,18 @@ exports.getById = (id, callback) => {
 // ===============================
 // CRIAR
 // ===============================
+// Colunas do cadastro; o que não veio (promoção, SKU, código de barras, medidas) grava NULL.
+const COLUNAS_CADASTRO = ['nome', 'descricao', 'preco', 'preco_promocional', 'promocao_ate', 'estoque', 'ativo', 'loja_id', 'categoria_id', 'sku', ...CAMPOS_FICHA];
+const valoresDoCadastro = (produto) => COLUNAS_CADASTRO.map((coluna) => produto[coluna] ?? null);
+
 exports.create = (produto, callback) => {
 
-    const { nome, descricao, preco, preco_promocional = null, promocao_ate = null, estoque, ativo, loja_id, categoria_id } = produto;
-    // Ficha: o que não veio (código de barras e medidas são opcionais) grava NULL.
-    const ficha = CAMPOS_FICHA.map((campo) => produto[campo] ?? null);
+    db.query(`INSERT INTO produtos (${COLUNAS_CADASTRO.join(', ')}) VALUES (${COLUNAS_CADASTRO.map(() => '?').join(', ')})`, valoresDoCadastro(produto), callback);
+};
 
-    const query = `
-        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id, ${CAMPOS_FICHA.join(', ')})
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${CAMPOS_FICHA.map(() => '?').join(', ')})
-    `;
-
-    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id, ...ficha], callback);
+/** Vários produtos de uma vez (importação por planilha): um INSERT só, que grava todos ou nenhum. */
+exports.criarVarios = (produtos, callback) => {
+    db.query(`INSERT INTO produtos (${COLUNAS_CADASTRO.join(', ')}) VALUES ?`, [produtos.map(valoresDoCadastro)], callback);
 };
 
 //
@@ -259,7 +259,7 @@ exports.create = (produto, callback) => {
 // ===============================
 // Campos opcionais da edição: undefined mantém o valor atual (o estoque, para não desfazer
 // as baixas das vendas; a promoção, a categoria e a ficha técnica, quando a tela não as enviou).
-const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque', 'categoria_id', ...CAMPOS_FICHA];
+const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque', 'categoria_id', 'sku', ...CAMPOS_FICHA];
 
 exports.update = (id, dados, callback) => {
 
@@ -350,6 +350,7 @@ exports.getByLojaId = (lojaId, callback) => {
             p.estoque,
             p.ativo,
             p.categoria_id,
+            p.sku,
             ${fichaSql('p.')},
             p.loja_id,
 
@@ -608,6 +609,8 @@ function agruparProdutos(results) {
             if (row.categoria_slug !== undefined) {
                 produtosMap[row.produto_id].categoria = row.categoria_slug ? { nome: row.categoria_nome, slug: row.categoria_slug } : null;
             }
+            // Lista do lojista: o código interno.
+            if (row.sku !== undefined) produtosMap[row.produto_id].sku = row.sku;
             // Página do produto e lista do lojista: a ficha técnica.
             if (row.ficha !== undefined) {
                 for (const campo of CAMPOS_FICHA) produtosMap[row.produto_id][campo] = row[campo];

@@ -95,14 +95,16 @@ exports.getByLojaId = (lojaId, callback) => {
     db.query('SELECT * FROM servicos WHERE loja_id = ?', [lojaId], (err, results) => (err ? callback(err) : callback(null, results.map(comFicha))));
 };
 
+const COLUNAS_CADASTRO = ['loja_id', 'nome', 'descricao', 'preco', 'duracao_min', 'ativo', 'ficha'];
+const valoresDoCadastro = (servico) => COLUNAS_CADASTRO.map((coluna) => (coluna === 'ativo' ? servico.ativo ?? 1 : servico[coluna] ?? null));
+
 exports.create = (servico, callback) => {
-    const { loja_id, nome, descricao, preco, duracao_min, ativo, ficha } = servico;
-    const sql = `
-        INSERT INTO servicos (loja_id, nome, descricao, preco, duracao_min, ativo, ficha)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    `;
-    const values = [loja_id, nome, descricao, preco, duracao_min, ativo ?? true, ficha];
-    db.query(sql, values, callback);
+    db.query(`INSERT INTO servicos (${COLUNAS_CADASTRO.join(', ')}) VALUES (${COLUNAS_CADASTRO.map(() => '?').join(', ')})`, valoresDoCadastro(servico), callback);
+};
+
+/** Vários serviços de uma vez (importação por planilha): um INSERT só, que grava todos ou nenhum. */
+exports.criarVarios = (servicos, callback) => {
+    db.query(`INSERT INTO servicos (${COLUNAS_CADASTRO.join(', ')}) VALUES ?`, [servicos.map(valoresDoCadastro)], callback);
 };
 
 exports.update = (id, dados, callback) => {
