@@ -1,4 +1,8 @@
 const db = require('../db');
+const { fichaDoBanco } = require('../utils/fichaTecnica');
+
+/** Serviço com a ficha técnica como objeto. */
+const comFicha = (servico) => (servico ? { ...servico, ficha: fichaDoBanco(servico.ficha) } : servico);
 const {
     RAIO_PADRAO_KM,
     LIMITE_RESULTADOS
@@ -74,7 +78,7 @@ exports.getPaginados = (page, limit, filtros, callback) => {
 exports.getById = (id, callback) => {
     db.query('SELECT * FROM servicos WHERE id = ?', [id], (err, results) => {
         if (err) return callback(err);
-        callback(null, results[0]); // retorna só 1 serviço
+        callback(null, comFicha(results[0])); // retorna só 1 serviço
     });
 };
 
@@ -88,27 +92,29 @@ exports.getAgendavel = (id, callback) => {
 };
 
 exports.getByLojaId = (lojaId, callback) => {
-    db.query('SELECT * FROM servicos WHERE loja_id = ?', [lojaId], callback);
+    db.query('SELECT * FROM servicos WHERE loja_id = ?', [lojaId], (err, results) => (err ? callback(err) : callback(null, results.map(comFicha))));
 };
 
 exports.create = (servico, callback) => {
-    const { loja_id, nome, descricao, preco, duracao_min, ativo } = servico;
+    const { loja_id, nome, descricao, preco, duracao_min, ativo, ficha } = servico;
     const sql = `
-        INSERT INTO servicos (loja_id, nome, descricao, preco, duracao_min, ativo)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO servicos (loja_id, nome, descricao, preco, duracao_min, ativo, ficha)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     `;
-    const values = [loja_id, nome, descricao, preco, duracao_min, ativo ?? true];
+    const values = [loja_id, nome, descricao, preco, duracao_min, ativo ?? true, ficha];
     db.query(sql, values, callback);
 };
 
 exports.update = (id, dados, callback) => {
-    const { nome, descricao, preco, duracao_min, ativo } = dados;
+    const { nome, descricao, preco, duracao_min, ativo, ficha } = dados;
+    // Sem ficha (undefined), a atual fica como está.
+    const comFichaNova = ficha !== undefined;
     const sql = `
         UPDATE servicos
-        SET nome = ?, descricao = ?, preco = ?, duracao_min = ?, ativo = ?
+        SET nome = ?, descricao = ?, preco = ?, duracao_min = ?, ${comFichaNova ? 'ficha = ?, ' : ''}ativo = ?
         WHERE id = ?
     `;
-    const values = [nome, descricao, preco, duracao_min, ativo, id];
+    const values = [nome, descricao, preco, duracao_min, ...(comFichaNova ? [ficha] : []), ativo, id];
     db.query(sql, values, callback);
 };
 

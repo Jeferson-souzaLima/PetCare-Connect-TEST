@@ -14,6 +14,7 @@ router.get('/loja/:id', produtosController.listarProdutosPorLoja);
 
 // Categorias de produto (público; antes de "/:id")
 router.get('/categorias', produtosController.listarCategorias);
+router.get('/ficha-tecnica', produtosController.camposFichaTecnica);
 
 // CRUD público/admin
 router.get('/', produtosController.listarProdutos);

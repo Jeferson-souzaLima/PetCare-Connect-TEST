@@ -19,3 +19,9 @@ export async function removerFotoServico(servicoId) {
   const response = await api.delete(`/servicos/${servicoId}/imagem`);
   return response.data;
 }
+
+/** Campos da ficha técnica de serviço: { campos }. */
+export async function buscarFichaTecnicaServico() {
+  const response = await axios.get(`${API_URL}/servicos/ficha-tecnica`);
+  return response.data;
+}

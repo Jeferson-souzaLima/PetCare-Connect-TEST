@@ -1,15 +1,20 @@
 import { ChevronDown, Clock3, MapPin, Store } from "lucide-react";
 
 import { FotoServico } from "../servicos/FotoServico";
+import { FichaTecnica } from "../ui/FichaTecnica";
+import { useFichaTecnicaServico } from "@/hooks/useFichaTecnica";
 import { formatarMoeda, textoSemMarkdown } from "../../utils/formatadores";
+import { linhasDaFicha } from "../../utils/fichaTecnica";
 
 /**
  * Cabeçalho compacto do agendamento: foto do serviço (ou logo da loja), nome, loja, duração e valor.
- * Endereço da loja e descrição ficam em "Endereço e detalhes", para as etapas aparecerem logo.
+ * Endereço da loja, descrição e ficha técnica ficam em "Endereço e detalhes", para as etapas aparecerem logo.
  */
 export default function AgendamentoCabecalho({ loja, servico }) {
+  const { config: fichaConfig } = useFichaTecnicaServico();
+  const linhasFicha = linhasDaFicha(fichaConfig?.campos ?? [], servico?.ficha);
   const temEndereco = Boolean(loja?.endereco || loja?.cidade || loja?.cep);
-  const temDetalhes = temEndereco || Boolean(servico?.descricao);
+  const temDetalhes = temEndereco || Boolean(servico?.descricao) || linhasFicha.length > 0;
 
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
@@ -53,6 +58,12 @@ export default function AgendamentoCabecalho({ loja, servico }) {
           )}
 
           {servico?.descricao && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-700">{textoSemMarkdown(servico.descricao)}</p>}
+
+          {linhasFicha.length > 0 && (
+            <div className="mt-3">
+              <FichaTecnica linhas={linhasFicha} />
+            </div>
+          )}
         </details>
       )}
     </section>

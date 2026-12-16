@@ -33,3 +33,9 @@ export async function buscarCategoriasProduto() {
   const response = await axios.get(`${API_URL}/produtos/categorias`);
   return Array.isArray(response.data) ? response.data : [];
 }
+
+/** Campos da ficha técnica de produto: { unidades, especies, porCategoria }. */
+export async function buscarFichaTecnicaProduto() {
+  const response = await axios.get(`${API_URL}/produtos/ficha-tecnica`);
+  return response.data;
+}

@@ -15,7 +15,7 @@ const { validarProduto, promocaoParaGravar } = require('../utils/validarCatalogo
 const { camposPrecoSql, precoVigenteSql, promocaoVigenteSql } = require('../utils/vitrineProduto');
 
 const chamar = (fn) => new Promise((resolve) => fn(() => resolve()));
-const base = { nome: 'Ração', preco: '100.00', estoque: 3, categoria_id: 4 };
+const base = { nome: 'Ração', preco: '100.00', estoque: 3, categoria_id: 4, marca: 'Golden', conteudo_valor: 15, conteudo_unidade: 'kg', ficha: { especies: ['Cachorro'] } };
 
 test('promoção vale com preço menor que o normal e até o último dia (inclusive)', () => {
     const condicao = promocaoVigenteSql('p.');
@@ -69,7 +69,7 @@ test('cadastro e edição gravam a promoção; edição sem os campos mantém a 
 
     const [tira, mantem] = consultas.filter((c) => /^UPDATE produtos/.test(c.sql));
     assert.match(tira.sql, /preco_promocional = \?, promocao_ate = \?, estoque = \?, categoria_id = \?/);
-    assert.deepEqual(tira.values, ['Ração', undefined, '100.00', null, null, 3, 4, 1, '1']);
+    assert.deepEqual(tira.values, ['Ração', undefined, '100.00', null, null, 3, 4, 'Golden', 15, 'kg', '{"especies":["Cachorro"]}', 1, '1']);
     assert.doesNotMatch(mantem.sql, /preco_promocional|promocao_ate|estoque/);
 });
 
