@@ -8,11 +8,15 @@ import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCata
 import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CamposPromocao } from "@/components/lojista/catalogo/CamposPromocao";
+import { CamposFichaTecnica } from "@/components/lojista/catalogo/CamposFichaTecnica";
+import { CamposEmbalagem, CamposMarcaConteudo } from "@/components/lojista/catalogo/CamposComunsProduto";
 import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { useAuth } from "../../hooks/useAuth";
 import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
 import { useCategoriasProduto } from "@/hooks/useCategoriasProduto";
+import { useFichaTecnicaProduto } from "@/hooks/useFichaTecnica";
+import { camposDoProduto, FICHA_VAZIA_PRODUTO, fichaDoProdutoNoForm, temEspecies } from "@/utils/fichaTecnica";
 import { formatarData } from "@/utils/formatadores";
 import { FaTrash, FaImage } from "react-icons/fa";
 import { prepararImagens } from "@/utils/prepararImagem";
@@ -24,6 +28,18 @@ function mensagemDoErro(erro) {
 
 // Produto controla estoque: zerado ganha o selo "Sem estoque" (e sai da vitrine).
 const ESTOQUE = { controlaEstoque: true };
+
+const FORM_VAZIO = {
+  nome: "",
+  descricao: "",
+  preco: "",
+  preco_promocional: "",
+  promocao_ate: "",
+  estoque: "",
+  ativo: 1,
+  categoria_id: "",
+  ...FICHA_VAZIA_PRODUTO,
+};
 
 export default function ProdutosLojistaPage() {
   const { usuario, token } = useAuth();
@@ -41,18 +57,12 @@ export default function ProdutosLojistaPage() {
   const { impulsionados, aVenda } = useMeusImpulsionamentos("produto");
   const [produtoImpulsionando, setProdutoImpulsionando] = useState(null);
   const { categorias, erro: erroCategorias } = useCategoriasProduto();
-  const nomeDaCategoria = (id) => categorias?.find((categoria) => categoria.id === Number(id))?.nome;
+  const categoriaPorId = (id) => categorias?.find((categoria) => categoria.id === Number(id));
+  const nomeDaCategoria = (id) => categoriaPorId(id)?.nome;
+  const { config: fichaConfig, erro: erroFicha } = useFichaTecnicaProduto();
 
-  const [form, setForm] = useState({
-    nome: "",
-    descricao: "",
-    preco: "",
-    preco_promocional: "",
-    promocao_ate: "",
-    estoque: "",
-    ativo: 1,
-    categoria_id: "",
-  });
+  const [form, setForm] = useState(FORM_VAZIO);
+  const mudarForm = (campos) => setForm((atual) => ({ ...atual, ...campos }));
 
   const [imagensFiles, setImagensFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
@@ -85,16 +95,7 @@ export default function ProdutosLojistaPage() {
   // ===============================
   const abrirNovo = () => {
     setProdutoEditando(null);
-    setForm({
-      nome: "",
-      descricao: "",
-      preco: "",
-      preco_promocional: "",
-      promocao_ate: "",
-      estoque: "",
-      ativo: 1,
-      categoria_id: "",
-    });
+    setForm(FORM_VAZIO);
     setImagensFiles([]);
     setPreviews([]);
     setImagensExistentes([]);
@@ -103,7 +104,7 @@ export default function ProdutosLojistaPage() {
 
   const editarProduto = (produto) => {
     setProdutoEditando(produto);
-    setForm({ ...produto, categoria_id: produto.categoria_id ?? "" });
+    setForm({ ...produto, categoria_id: produto.categoria_id ?? "", ...fichaDoProdutoNoForm(produto) });
 
     setImagensFiles([]);
     setPreviews([]);
@@ -127,6 +128,11 @@ export default function ProdutosLojistaPage() {
 
     if (!produtoEditando && imagensFiles.length === 0) {
       alert("Adicione pelo menos uma imagem.");
+      return;
+    }
+
+    if (!temEspecies(form.ficha)) {
+      alert("Na ficha técnica, escolha para quais animais o produto é indicado.");
       return;
     }
 
@@ -363,6 +369,8 @@ export default function ProdutosLojistaPage() {
                 </select>
               </label>
 
+              <CamposMarcaConteudo form={form} unidades={fichaConfig?.unidades} aoMudar={mudarForm} />
+
               <div className="grid grid-cols-2 gap-3">
                 <label className={ROTULO}>
                   Preço (R$)
@@ -406,6 +414,25 @@ export default function ProdutosLojistaPage() {
                   rows={3}
                 />
               </label>
+
+              <section aria-labelledby="titulo-ficha-produto" className="space-y-4 rounded-xl bg-gray-50 p-3">
+                <div>
+                  <h3 id="titulo-ficha-produto" className="font-semibold text-green-900">Ficha técnica</h3>
+                  <p className="text-xs text-gray-500">
+                    {form.categoria_id ? "Ajuda o cliente a escolher. Só os campos preenchidos aparecem na loja." : "Escolha a categoria para ver os campos dela."}
+                  </p>
+                </div>
+                {fichaConfig ? (
+                  <CamposFichaTecnica
+                    campos={camposDoProduto(fichaConfig, categoriaPorId(form.categoria_id)?.slug)}
+                    ficha={form.ficha}
+                    aoMudar={(ficha) => mudarForm({ ficha })}
+                  />
+                ) : (
+                  <p className="text-sm text-gray-500">{erroFicha ? "Não foi possível carregar a ficha técnica. Recarregue a página." : "Carregando..."}</p>
+                )}
+                <CamposEmbalagem form={form} aoMudar={mudarForm} />
+              </section>
 
               {/* IMAGEM */}
               <div>

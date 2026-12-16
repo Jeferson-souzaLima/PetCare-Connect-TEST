@@ -12,10 +12,22 @@ import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@
 import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CampoFotoServico } from "@/components/lojista/catalogo/CampoFotoServico";
+import { CamposFichaTecnica } from "@/components/lojista/catalogo/CamposFichaTecnica";
+import { useFichaTecnicaServico } from "@/hooks/useFichaTecnica";
+import { temEspecies } from "@/utils/fichaTecnica";
 import { FotoServico } from "@/components/servicos/FotoServico";
 import { useAuth } from "../../hooks/useAuth";
 
 const ILUSTRACAO_SERVICOS = "/midia/site/home/categoria-servicos.webp";
+
+const FORM_VAZIO = {
+  nome: "",
+  descricao: "",
+  preco: "",
+  duracao_min: "",
+  ativo: 1,
+  ficha: {},
+};
 
 /** Mensagem da API ("mensagem" ou "message") ou do preparo da imagem. */
 function mensagemDoErro(erro, padrao) {
@@ -39,13 +51,8 @@ export default function ServicosLojistaPage() {
   const { impulsionados, aVenda } = useMeusImpulsionamentos("servico");
   const [servicoImpulsionando, setServicoImpulsionando] = useState(null);
 
-  const [form, setForm] = useState({
-    nome: "",
-    descricao: "",
-    preco: "",
-    duracao_min: "",
-    ativo: 1,
-  });
+  const { config: fichaConfig, erro: erroFicha } = useFichaTecnicaServico();
+  const [form, setForm] = useState(FORM_VAZIO);
 
   // ===============================
   // CARREGAR SERVIÇOS
@@ -71,20 +78,14 @@ export default function ServicosLojistaPage() {
   const abrirNovo = () => {
     setServicoEditando(null);
     setArquivoFoto(null);
-    setForm({
-      nome: "",
-      descricao: "",
-      preco: "",
-      duracao_min: "",
-      ativo: 1,
-    });
+    setForm(FORM_VAZIO);
     setShowModal(true);
   };
 
   const editarServico = (servico) => {
     setServicoEditando(servico);
     setArquivoFoto(null);
-    setForm(servico);
+    setForm({ ...servico, ficha: servico.ficha ?? {} });
     setShowModal(true);
   };
 
@@ -94,6 +95,11 @@ export default function ServicosLojistaPage() {
   const salvarServico = async (e) => {
     e.preventDefault();
     if (salvando) return;
+
+    if (!temEspecies(form.ficha)) {
+      alert("Na ficha técnica, escolha quais animais o serviço atende.");
+      return;
+    }
 
     setSalvando(true);
     try {
@@ -286,6 +292,18 @@ export default function ServicosLojistaPage() {
                   rows={3}
                 />
               </label>
+
+              <section aria-labelledby="titulo-ficha-servico" className="space-y-4 rounded-xl bg-gray-50 p-3">
+                <div>
+                  <h3 id="titulo-ficha-servico" className="font-semibold text-green-900">Ficha técnica</h3>
+                  <p className="text-xs text-gray-500">Ajuda o cliente a escolher. Só os campos preenchidos aparecem na loja.</p>
+                </div>
+                {fichaConfig ? (
+                  <CamposFichaTecnica campos={fichaConfig.campos} ficha={form.ficha} aoMudar={(ficha) => setForm((atual) => ({ ...atual, ficha }))} />
+                ) : (
+                  <p className="text-sm text-gray-500">{erroFicha ? "Não foi possível carregar a ficha técnica. Recarregue a página." : "Carregando..."}</p>
+                )}
+              </section>
 
               <CampoFotoServico
                 servico={servicoEditando}

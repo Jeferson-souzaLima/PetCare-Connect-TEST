@@ -5,7 +5,9 @@ const { marcarMaisVendidos } = require('../Services/maisVendidosService');
 const r2Storage = require('../Services/r2Storage');
 const { adicionarImagensAoProduto } = require('../Services/imagensCatalogoService');
 const { responderErroInterno, responderErroDoServico } = require('../utils/erroInterno');
-const { promocaoParaGravar, validarProduto } = require('../utils/validarCatalogo');
+const { fichaComumDoProduto, promocaoParaGravar, validarProduto } = require('../utils/validarCatalogo');
+const { normalizarFicha } = require('../utils/fichaTecnica');
+const { CAMPOS_POR_CATEGORIA, ESPECIES_CAMPO, UNIDADES_CONTEUDO, camposDoProduto } = require('../Config/fichaTecnica');
 const { filtrosProdutos } = require('../utils/filtrosCatalogo');
 
 
@@ -89,14 +91,25 @@ exports.listarCategorias = (req, res) => {
     });
 };
 
-/** Segue só se a categoria enviada existe (sem categoria no corpo, segue direto). */
-function conferirCategoria(res, categoriaId, contexto, seguir) {
-    if (categoriaId === undefined) return seguir();
-    produtosModel.categoriaExiste(Number(categoriaId), (err, existe) => {
+/** Campos da ficha técnica (público): unidades do conteúdo, espécies e os campos de cada categoria. */
+exports.camposFichaTecnica = (req, res) => {
+    res.json({ unidades: UNIDADES_CONTEUDO, especies: ESPECIES_CAMPO, porCategoria: CAMPOS_POR_CATEGORIA });
+};
+
+/** Segue com a categoria { id, slug } se ela existe (sem categoria, segue com null). */
+function carregarCategoria(res, categoriaId, contexto, seguir) {
+    if (categoriaId === undefined || categoriaId === null) return seguir(null);
+    produtosModel.categoriaPorId(Number(categoriaId), (err, categoria) => {
         if (err) return responderErroInterno(res, err, contexto);
-        if (!existe) return res.status(400).json({ mensagem: 'Categoria inválida.' });
-        return seguir();
+        if (!categoria) return res.status(400).json({ mensagem: 'Categoria inválida.' });
+        return seguir(categoria);
     });
+}
+
+/** Ficha da categoria pronta para gravar (texto JSON) ou { erro }. */
+function fichaParaGravar(ficha, categoria) {
+    const resultado = normalizarFicha(ficha, camposDoProduto(categoria?.slug));
+    return resultado.erro ? resultado : { ficha: JSON.stringify(resultado.ficha) };
 }
 
 exports.criarProduto = (req, res) => {
@@ -113,6 +126,10 @@ exports.criarProduto = (req, res) => {
     if (problema) {
         return res.status(400).json({ mensagem: problema });
     }
+    const comum = fichaComumDoProduto(req.body);
+    if (comum.erro) {
+        return res.status(400).json({ mensagem: comum.erro });
+    }
 
     const novoProduto = {
         loja_id: loja_id, // vem do token
@@ -122,11 +139,16 @@ exports.criarProduto = (req, res) => {
         ...promocaoParaGravar(req.body),
         estoque,
         ativo: ativo ?? 1,
-        categoria_id: Number(req.body.categoria_id)
+        categoria_id: Number(req.body.categoria_id),
+        ...comum.dados
     };
 
-    conferirCategoria(res, req.body.categoria_id, "produtosController.criarProduto", () => {
-        produtosModel.create(novoProduto, (err, result) => {
+    carregarCategoria(res, req.body.categoria_id, "produtosController.criarProduto", (categoria) => {
+        // Sem ficha no corpo, as espécies (obrigatórias) faltam e o cadastro é recusado.
+        const ficha = fichaParaGravar(req.body.ficha ?? {}, categoria);
+        if (ficha.erro) return res.status(400).json({ mensagem: ficha.erro });
+
+        produtosModel.create({ ...novoProduto, ficha: ficha.ficha }, (err, result) => {
             if (err) return responderErroInterno(res, err, "produtosController.criarProduto");
 
             res.status(201).json({
@@ -152,6 +174,12 @@ exports.atualizarProduto = (req, res) => {
     if (problema) {
         return res.status(400).json({ mensagem: problema });
     }
+    const comum = fichaComumDoProduto(req.body, { cadastro: false });
+    if (comum.erro) {
+        return res.status(400).json({ mensagem: comum.erro });
+    }
+    // Sem ficha (ou nula, como num produto antigo ativado/desativado na lista): mantém a atual.
+    const fichaEnviada = req.body.ficha !== undefined && req.body.ficha !== null;
 
     produtosModel.getById(produtoId, (err, produto) => {
 
@@ -167,9 +195,17 @@ exports.atualizarProduto = (req, res) => {
         const { nome, descricao, preco, estoque, ativo } = req.body;
         // Sem categoria (ou vazia, como num produto antigo ativado/desativado na lista): mantém a atual.
         const categoria_id = [undefined, null, ''].includes(req.body.categoria_id) ? undefined : Number(req.body.categoria_id);
-        const dados = { nome, descricao, preco, estoque, ativo, ...promocaoParaGravar(req.body), categoria_id };
+        const dados = { nome, descricao, preco, estoque, ativo, ...promocaoParaGravar(req.body), categoria_id, ...comum.dados };
+        // A ficha segue a categoria nova (se veio) ou a atual do produto.
+        const categoriaDaFicha = categoria_id ?? (fichaEnviada ? produto.categoria_id : undefined);
 
-        conferirCategoria(res, categoria_id, "produtosController.atualizarProduto", () => {
+        carregarCategoria(res, categoriaDaFicha, "produtosController.atualizarProduto", (categoria) => {
+            if (fichaEnviada) {
+                const ficha = fichaParaGravar(req.body.ficha, categoria);
+                if (ficha.erro) return res.status(400).json({ mensagem: ficha.erro });
+                dados.ficha = ficha.ficha;
+            }
+
             produtosModel.update(produtoId, dados, (err) => {
                 if (err) return responderErroInterno(res, err, "produtosController.atualizarProduto");
 

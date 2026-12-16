@@ -9,7 +9,7 @@ const produtosRoutes = require('../Routes/produtos');
  * Categorias de produto: lista pública, categoria obrigatória no cadastro (e conferida no
  * banco), opcional na edição e filtro ?categoria=slug na lista de produtos.
  */
-const PRODUTO = { nome: 'Ração', preco: '50.00', estoque: 3 };
+const PRODUTO = { nome: 'Ração', preco: '50.00', estoque: 3, marca: 'Golden', conteudo_valor: '15', conteudo_unidade: 'kg', ficha: { especies: ['Gato'] } };
 const CATEGORIAS = [{ id: 1, nome: 'Rações', slug: 'racoes' }, { id: 8, nome: 'Acessórios', slug: 'acessorios' }];
 
 function bancoDeProdutos(t) {
@@ -51,8 +51,8 @@ test('cadastro exige uma categoria que existe; com ela, grava no produto', async
         assert.equal((await pedir(b, 'POST', '/produtos', USUARIOS.lojista, { ...PRODUTO, categoria_id: '8' })).status, 201);
     });
     const insert = consultas.find((c) => /^INSERT INTO produtos/.test(c.sql));
-    assert.match(insert.sql, /categoria_id\)/);
-    assert.equal(insert.values.at(-1), 8);
+    assert.match(insert.sql, /loja_id, categoria_id,/);
+    assert.equal(insert.values[8], 8);
 });
 
 test('edição: sem categoria mantém a atual; com categoria, confere e grava', async (t) => {

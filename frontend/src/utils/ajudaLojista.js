@@ -234,6 +234,7 @@ export const ARTIGOS_AJUDA = [
     resposta: [
       "Em Produtos, clique em Novo Produto, preencha nome, categoria, descrição, preço e estoque e salve. A categoria é o que leva o produto para os atalhos de categoria da página inicial (Rações, Petiscos...).",
       "Você pode enviar até 10 imagens por vez, de até 5 MB cada, e escolher qual delas é a principal. A imagem principal aparece nas buscas e na vitrine da loja.",
+      "Marca, conteúdo da embalagem (ex.: 15 kg) e para quais animais o produto é indicado são obrigatórios. Os outros campos da ficha técnica mudam conforme a categoria (níveis de garantia nas rações, tamanho nos acessórios...) e são opcionais: só o que você preencher aparece na página do produto.",
     ],
     link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },
   },
@@ -244,6 +245,7 @@ export const ARTIGOS_AJUDA = [
     resposta: [
       "Em Serviços, clique em Novo Serviço e informe nome, descrição, duração e preço. A duração define quanto tempo de agenda cada atendimento ocupa.",
       "A foto do serviço é opcional (JPG ou PNG). Sem ela, os clientes veem a logo da loja no lugar da foto.",
+      "Na ficha técnica, escolha quais animais o serviço atende (obrigatório). Portes atendidos, o que está incluso e os requisitos são opcionais e aparecem para o cliente na hora de agendar.",
     ],
     link: { rotulo: "Abrir Serviços", destino: "/lojista/servicos" },
   },

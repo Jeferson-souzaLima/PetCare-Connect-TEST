@@ -1,6 +1,11 @@
 const db = require('../db');
 const { camposPrecoSql, produtoNaVitrineSql, promocaoVigenteSql } = require('../utils/vitrineProduto');
 const { entregaDisponivelSql } = require('../utils/entregaLoja');
+const { fichaDoBanco } = require('../utils/fichaTecnica');
+
+// Ficha técnica: campos comuns (colunas) e os da categoria (JSON "ficha").
+const CAMPOS_FICHA = ['marca', 'conteudo_valor', 'conteudo_unidade', 'codigo_barras', 'peso_kg', 'altura_cm', 'largura_cm', 'comprimento_cm', 'ficha'];
+const fichaSql = (prefixo) => CAMPOS_FICHA.map((campo) => `${prefixo}${campo}`).join(', ');
 
 //
 // ===============================
@@ -199,6 +204,10 @@ exports.getById = (id, callback) => {
             p.estoque,
             p.ativo,
             p.loja_id,
+            p.categoria_id,
+            c.nome AS categoria_nome,
+            c.slug AS categoria_slug,
+            ${fichaSql('p.')},
 
             l.id AS loja_id,
             l.nome_fantasia AS loja_nome,
@@ -212,6 +221,7 @@ exports.getById = (id, callback) => {
 
         FROM produtos p
         JOIN lojas l ON l.id = p.loja_id
+        LEFT JOIN categorias_produto c ON c.id = p.categoria_id
         LEFT JOIN produtoimagens pi ON pi.produto_id = p.id
         WHERE p.id = ?
     `;
@@ -232,13 +242,15 @@ exports.getById = (id, callback) => {
 exports.create = (produto, callback) => {
 
     const { nome, descricao, preco, preco_promocional = null, promocao_ate = null, estoque, ativo, loja_id, categoria_id } = produto;
+    // Ficha: o que não veio (código de barras e medidas são opcionais) grava NULL.
+    const ficha = CAMPOS_FICHA.map((campo) => produto[campo] ?? null);
 
     const query = `
-        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO produtos (nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id, ${CAMPOS_FICHA.join(', ')})
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${CAMPOS_FICHA.map(() => '?').join(', ')})
     `;
 
-    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id], callback);
+    db.query(query, [nome, descricao, preco, preco_promocional, promocao_ate, estoque, ativo, loja_id, categoria_id, ...ficha], callback);
 };
 
 //
@@ -246,8 +258,8 @@ exports.create = (produto, callback) => {
 // ATUALIZAR
 // ===============================
 // Campos opcionais da edição: undefined mantém o valor atual (o estoque, para não desfazer
-// as baixas das vendas; a promoção e a categoria, quando a tela não as enviou).
-const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque', 'categoria_id'];
+// as baixas das vendas; a promoção, a categoria e a ficha técnica, quando a tela não as enviou).
+const CAMPOS_OPCIONAIS = ['preco_promocional', 'promocao_ate', 'estoque', 'categoria_id', ...CAMPOS_FICHA];
 
 exports.update = (id, dados, callback) => {
 
@@ -272,8 +284,9 @@ exports.listarCategorias = (callback) => {
     db.query('SELECT id, nome, slug FROM categorias_produto ORDER BY ordem, id', callback);
 };
 
-exports.categoriaExiste = (id, callback) => {
-    db.query('SELECT id FROM categorias_produto WHERE id = ? LIMIT 1', [id], (err, linhas) => (err ? callback(err) : callback(null, linhas.length > 0)));
+/** Categoria { id, slug } pelo id (null se não existe). */
+exports.categoriaPorId = (id, callback) => {
+    db.query('SELECT id, slug FROM categorias_produto WHERE id = ? LIMIT 1', [id], (err, linhas) => (err ? callback(err) : callback(null, linhas[0] ?? null)));
 };
 
 exports.delete = (id, callback) => {
@@ -337,6 +350,7 @@ exports.getByLojaId = (lojaId, callback) => {
             p.estoque,
             p.ativo,
             p.categoria_id,
+            ${fichaSql('p.')},
             p.loja_id,
 
             l.id AS loja_id,
@@ -590,6 +604,15 @@ function agruparProdutos(results) {
             }
             // Lista do lojista: a categoria (null nos produtos cadastrados antes das categorias).
             if (row.categoria_id !== undefined) produtosMap[row.produto_id].categoria_id = row.categoria_id;
+            // Página do produto: o nome e o slug da categoria (o slug escolhe os campos da ficha).
+            if (row.categoria_slug !== undefined) {
+                produtosMap[row.produto_id].categoria = row.categoria_slug ? { nome: row.categoria_nome, slug: row.categoria_slug } : null;
+            }
+            // Página do produto e lista do lojista: a ficha técnica.
+            if (row.ficha !== undefined) {
+                for (const campo of CAMPOS_FICHA) produtosMap[row.produto_id][campo] = row[campo];
+                produtosMap[row.produto_id].ficha = fichaDoBanco(row.ficha);
+            }
             // Só a consulta de um produto (getById) traz se a loja faz entrega e recebe online.
             if (row.loja_entrega_ativa !== undefined) {
                 produtosMap[row.produto_id].loja.entrega_ativa = Number(row.loja_entrega_ativa) === 1;

@@ -21,6 +21,9 @@ import { itemDoCarrinho } from "../utils/produtoRapido";
 import { AvisoLojaSemPagamento } from "../components/loja/AvisoLojaSemPagamento";
 import { PrecoAnterior, SeloDesconto } from "@/components/ui/PrecoPromocional";
 import { textoSemMarkdown } from "../utils/formatadores";
+import { FichaTecnica } from "@/components/ui/FichaTecnica";
+import { useFichaTecnicaProduto } from "@/hooks/useFichaTecnica";
+import { linhasDoProduto } from "@/utils/fichaTecnica";
 
 export default function ProdutoDetalhes() {
   const { id } = useParams();
@@ -33,6 +36,7 @@ export default function ProdutoDetalhes() {
   const [quantidade, setQuantidade] = useState(1);
   const [imagemAtiva, setImagemAtiva] = useState(0);
   const [mostrarMais, setMostrarMais] = useState(false);
+  const { config: fichaConfig } = useFichaTecnicaProduto();
 
   useEffect(() => {
     setLoading(true);
@@ -126,6 +130,8 @@ export default function ProdutoDetalhes() {
   );
 
   const descricao = textoSemMarkdown(produto.descricao);
+  // Sem a lista de campos (carregando ou falhou), aparecem só os campos comuns.
+  const linhasFicha = linhasDoProduto(produto, fichaConfig);
 
   const descricaoCurta =
     descricao.length > 180
@@ -464,6 +470,15 @@ export default function ProdutoDetalhes() {
               </section>
             </div>
           </div>
+
+          {linhasFicha.length > 0 && (
+            <section aria-labelledby="titulo-ficha" className="mt-5 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm md:p-8">
+              <h2 id="titulo-ficha" className="mb-4 text-lg font-bold text-gray-800">
+                Ficha técnica
+              </h2>
+              <FichaTecnica linhas={linhasFicha} />
+            </section>
+          )}
         </div>
       </main>
 

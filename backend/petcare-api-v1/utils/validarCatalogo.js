@@ -3,6 +3,8 @@
  * (a edição grava todos os campos de novo). Preço zero deixava o item "de
  * graça" na vitrine e o Mercado Pago recusa cobrança sem valor.
  */
+const { UNIDADES_CONTEUDO } = require('../Config/fichaTecnica');
+
 const PRECO_MAXIMO = 1000000;
 const DURACAO_MAXIMA_MIN = 24 * 60;
 
@@ -74,6 +76,74 @@ function promocaoParaGravar({ preco_promocional: promocional, promocao_ate: ate 
     return { preco_promocional: numero(promocional), promocao_ate: vazio(ate) ? null : String(ate) };
 }
 
+const UNIDADES = UNIDADES_CONTEUDO.map((unidade) => unidade.id);
+const TAMANHO_MARCA = 80;
+
+/** Número maior que zero, até o máximo e com até `casas` decimais. */
+function medidaValida(valor, maximo, casas) {
+    const n = numero(valor);
+    const fator = 10 ** casas;
+    return Number.isFinite(n) && n > 0 && n <= maximo && Math.abs(Math.round(n * fator) - n * fator) < 1e-6;
+}
+
+/** Código de barras GTIN (EAN-8, UPC-12, EAN-13 ou GTIN-14) com o dígito verificador certo. */
+function codigoBarrasValido(texto) {
+    if (!/^(\d{8}|\d{12,14})$/.test(texto)) return false;
+    const digitos = [...texto].map(Number);
+    const verificador = digitos.pop();
+    const soma = digitos.reverse().reduce((total, d, i) => total + d * (i % 2 === 0 ? 3 : 1), 0);
+    return (10 - (soma % 10)) % 10 === verificador;
+}
+
+// Medidas opcionais: [campo, máximo, casas decimais, mensagem].
+const MEDIDAS = [
+    ['peso_kg', 1000, 3, 'Informe o peso em kg (ex.: 15 ou 0,350).'],
+    ['altura_cm', 500, 1, 'Informe a altura em cm (ex.: 30).'],
+    ['largura_cm', 500, 1, 'Informe a largura em cm (ex.: 20).'],
+    ['comprimento_cm', 500, 1, 'Informe o comprimento em cm (ex.: 10).']
+];
+
+/**
+ * Campos comuns da ficha do produto prontos para gravar ({ dados }) ou { erro }.
+ * Marca e conteúdo são obrigatórios no cadastro; na edição, vazios mantêm os atuais
+ * (como a categoria). Os opcionais (código de barras e medidas): ausente mantém, vazio apaga.
+ */
+function fichaComumDoProduto(produto, { cadastro = true } = {}) {
+    const dados = {};
+    const { marca, conteudo_valor: valor, conteudo_unidade: unidade, codigo_barras: codigo } = produto;
+
+    if (!vazio(marca) || cadastro) {
+        const texto = String(marca ?? '').trim();
+        if (!texto || texto.length > TAMANHO_MARCA) return { erro: `Informe a marca do produto (até ${TAMANHO_MARCA} caracteres).` };
+        dados.marca = texto;
+    }
+
+    if (!vazio(valor) || !vazio(unidade) || cadastro) {
+        if (!medidaValida(valor, 100000, 2)) return { erro: 'Informe o conteúdo da embalagem (ex.: 15 kg, 500 ml ou 1 unidade).' };
+        if (!UNIDADES.includes(unidade)) return { erro: 'Escolha a unidade do conteúdo (g, kg, ml, L ou unidade).' };
+        Object.assign(dados, { conteudo_valor: numero(valor), conteudo_unidade: unidade });
+    }
+
+    if (codigo !== undefined) {
+        const texto = String(codigo ?? '').replace(/\s/g, '');
+        if (texto && !codigoBarrasValido(texto)) return { erro: 'Código de barras inválido: confira os números da embalagem (8, 12, 13 ou 14 dígitos).' };
+        dados.codigo_barras = texto || null;
+    }
+
+    for (const [campo, maximo, casas, mensagem] of MEDIDAS) {
+        if (produto[campo] === undefined) continue;
+        if (vazio(produto[campo])) {
+            dados[campo] = null;
+        } else if (medidaValida(produto[campo], maximo, casas)) {
+            dados[campo] = numero(produto[campo]);
+        } else {
+            return { erro: mensagem };
+        }
+    }
+
+    return { dados };
+}
+
 function validarServico({ nome, preco, duracao_min: duracao, ativo }) {
     if (!String(nome ?? '').trim()) return 'Informe o nome do serviço.';
     if (!precoValido(preco, ativo)) return 'Informe um preço maior que zero (ex.: 49,90).';
@@ -82,4 +152,4 @@ function validarServico({ nome, preco, duracao_min: duracao, ativo }) {
     return null;
 }
 
-module.exports = { validarProduto, validarServico, promocaoParaGravar };
+module.exports = { validarProduto, validarServico, promocaoParaGravar, fichaComumDoProduto, codigoBarrasValido };

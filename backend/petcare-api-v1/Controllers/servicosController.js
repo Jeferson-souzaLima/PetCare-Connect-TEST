@@ -4,6 +4,17 @@ const { trocarImagem, removerImagemDoRegistro } = require('../Services/imagensCa
 const { removerImagem } = require('../utils/imagens');
 const { filtrosServicos } = require('../utils/filtrosCatalogo');
 const { validarServico } = require('../utils/validarCatalogo');
+const { normalizarFicha } = require('../utils/fichaTecnica');
+const { CAMPOS_SERVICO } = require('../Config/fichaTecnica');
+
+/** Ficha do serviço pronta para gravar (texto JSON) ou { erro }. */
+function fichaParaGravar(ficha) {
+    const resultado = normalizarFicha(ficha, CAMPOS_SERVICO);
+    return resultado.erro ? resultado : { ficha: JSON.stringify(resultado.ficha) };
+}
+
+/** Campos da ficha técnica do serviço (público). */
+exports.camposFichaTecnica = (req, res) => res.json({ campos: CAMPOS_SERVICO });
 
 //
 // ===============================
@@ -86,6 +97,11 @@ exports.criarServico = (req, res) => {
     if (problema) {
         return res.status(400).json({ message: problema, mensagem: problema });
     }
+    // Sem ficha no corpo, as espécies atendidas (obrigatórias) faltam e o cadastro é recusado.
+    const ficha = fichaParaGravar(req.body.ficha ?? {});
+    if (ficha.erro) {
+        return res.status(400).json({ message: ficha.erro, mensagem: ficha.erro });
+    }
 
     const novoServico = {
         loja_id: lojaId, // vem do token (seguro)
@@ -93,7 +109,8 @@ exports.criarServico = (req, res) => {
         descricao,
         preco,
         duracao_min,
-        ativo: ativo ?? 1
+        ativo: ativo ?? 1,
+        ficha: ficha.ficha
     };
 
     Servicos.create(novoServico, (err, result) => {
@@ -119,6 +136,11 @@ exports.atualizarServico = (req, res) => {
     if (problema) {
         return res.status(400).json({ message: problema, mensagem: problema });
     }
+    // Sem ficha (ou nula, como num serviço antigo ativado/desativado na lista): mantém a atual.
+    const ficha = req.body.ficha === undefined || req.body.ficha === null ? {} : fichaParaGravar(req.body.ficha);
+    if (ficha.erro) {
+        return res.status(400).json({ message: ficha.erro, mensagem: ficha.erro });
+    }
 
     Servicos.getById(servicoId, (err, servico) => {
 
@@ -134,7 +156,8 @@ exports.atualizarServico = (req, res) => {
             });
         }
 
-        Servicos.update(servicoId, req.body, (err) => {
+        const { nome, descricao, preco, duracao_min, ativo } = req.body;
+        Servicos.update(servicoId, { nome, descricao, preco, duracao_min, ativo, ficha: ficha.ficha }, (err) => {
             if (err) return responderErroInterno(res, err, "servicosController.atualizarServico");
 
             res.json({ message: "Serviço atualizado com sucesso!" });

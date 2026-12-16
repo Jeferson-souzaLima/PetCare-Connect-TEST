@@ -48,6 +48,9 @@ router.delete('/:id/imagem', authMiddleware, authorizeRoles('lojista'), servicos
 // ?? ROTAS PÚBLICAS
 // ===============================
 
+// Campos da ficha técnica (antes de "/:id")
+router.get('/ficha-tecnica', servicosController.camposFichaTecnica);
+
 // Serviços de uma loja específica (ativos)
 router.get('/loja/:id', servicosController.listarServicosPorLoja);
 
