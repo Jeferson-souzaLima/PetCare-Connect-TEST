@@ -81,7 +81,7 @@ export function linhasDoProduto(produto, config) {
   ];
 }
 
-const CAMPOS_COMUNS = ["marca", "conteudo_valor", "conteudo_unidade", "codigo_barras", "peso_kg", "altura_cm", "largura_cm", "comprimento_cm"];
+const CAMPOS_COMUNS = ["sku", "marca", "conteudo_valor", "conteudo_unidade", "codigo_barras", "peso_kg", "altura_cm", "largura_cm", "comprimento_cm"];
 const NUMERICOS = ["conteudo_valor", "peso_kg", "altura_cm", "largura_cm", "comprimento_cm"];
 
 /** Ficha de um produto novo no formulário do lojista. */

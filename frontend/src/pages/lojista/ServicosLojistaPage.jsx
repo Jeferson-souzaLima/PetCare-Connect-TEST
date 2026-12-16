@@ -13,6 +13,7 @@ import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/c
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CampoFotoServico } from "@/components/lojista/catalogo/CampoFotoServico";
 import { CamposFichaTecnica } from "@/components/lojista/catalogo/CamposFichaTecnica";
+import { ModalImportacao } from "@/components/lojista/catalogo/ModalImportacao";
 import { useFichaTecnicaServico } from "@/hooks/useFichaTecnica";
 import { temEspecies } from "@/utils/fichaTecnica";
 import { FotoServico } from "@/components/servicos/FotoServico";
@@ -47,6 +48,7 @@ export default function ServicosLojistaPage() {
   const [showModal, setShowModal] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [servicoEditando, setServicoEditando] = useState(null);
+  const [importando, setImportando] = useState(false);
   // Impulsionamento: { [servico_id]: data de fim } e o serviço com a compra aberta.
   const { impulsionados, aVenda } = useMeusImpulsionamentos("servico");
   const [servicoImpulsionando, setServicoImpulsionando] = useState(null);
@@ -189,7 +191,7 @@ export default function ServicosLojistaPage() {
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
       <CabecalhoCatalogo titulo="Meus Serviços" subtitulo="Gerencie os serviços da sua loja." imagem={ILUSTRACAO_SERVICOS} />
       <RetornoImpulsionamento />
-      <BarraCatalogo rotuloNovo="Novo Serviço" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar serviço..." />
+      <BarraCatalogo rotuloNovo="Novo Serviço" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar serviço..." aoImportar={() => setImportando(true)} />
 
       <ListaCatalogo rotulo="Serviços" carregando={loading} total={servicos.length} itens={servicosVisiveis} busca={busca} vazio="Nenhum serviço cadastrado.">
         {servicosVisiveis.map((servico) => (
@@ -210,6 +212,8 @@ export default function ServicosLojistaPage() {
       </ListaCatalogo>
 
       <DicaCatalogo texto="Mantenha seus serviços, preços e durações atualizados para os clientes agendarem com confiança." />
+
+      {importando && <ModalImportacao tipo="servicos" aoFechar={() => setImportando(false)} aoImportar={carregarServicos} />}
 
       {servicoImpulsionando && (
         <ModalImpulsionar

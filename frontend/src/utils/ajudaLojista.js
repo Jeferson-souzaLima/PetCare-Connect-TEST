@@ -239,6 +239,17 @@ export const ARTIGOS_AJUDA = [
     link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },
   },
   {
+    id: "importar-planilha",
+    topico: "catalogo",
+    pergunta: "Posso cadastrar vários produtos ou serviços de uma vez?",
+    resposta: [
+      "Sim. Em Produtos ou Serviços, toque em Importar planilha e baixe a planilha modelo PetCare. Na de produtos, cada aba é uma categoria, com as colunas da ficha técnica; as colunas com * são obrigatórias.",
+      "Preencha e envie para conferir: nada é salvo nesta etapa. Você vê o que está pronto, o que tem problema (com a aba e a linha) e o que parece repetido. Depois é só importar; as linhas com problema ficam de fora para você corrigir e enviar de novo.",
+      "Até 500 itens por arquivo, de até 2 MB. Os produtos entram inativos porque ainda não têm foto: adicione uma foto em cada um e ative. Os serviços entram ativos (sem foto, aparece a logo da loja).",
+    ],
+    link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },
+  },
+  {
     id: "cadastrar-servico",
     topico: "catalogo",
     pergunta: "Como cadastro um serviço?",

@@ -4,6 +4,8 @@ const servicosController = require('../Controllers/servicosController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const authorizeRoles = require('../middlewares/authorizeRoles');
 const upload = require('../middlewares/uploadMiddleware');
+const uploadPlanilha = require('../middlewares/uploadPlanilha');
+const importacao = require('../Controllers/importacaoCatalogoController');
 
 //
 // ===============================
@@ -38,6 +40,11 @@ router.delete(
     authorizeRoles('lojista'),
     servicosController.deletarServico
 );
+
+// Importação por planilha: modelo, prévia (nada é gravado) e importação
+router.get('/importacao/modelo', authMiddleware, authorizeRoles('lojista'), importacao.modelo('servicos'));
+router.post('/importacao/previa', authMiddleware, authorizeRoles('lojista'), uploadPlanilha, importacao.previa('servicos'));
+router.post('/importacao', authMiddleware, authorizeRoles('lojista'), uploadPlanilha, importacao.importar('servicos'));
 
 // Foto do serviço (campo "imagem": JPEG ou PNG, até 5 MB). O dono é conferido antes de receber o arquivo.
 router.post('/:id/imagem', authMiddleware, authorizeRoles('lojista'), servicosController.carregarMeuServico, upload.single('imagem'), servicosController.atualizarImagemServico);
