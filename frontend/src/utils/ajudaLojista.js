@@ -245,7 +245,18 @@ export const ARTIGOS_AJUDA = [
     resposta: [
       "Sim. Em Produtos ou Serviços, toque em Importar planilha e baixe a planilha modelo PetCare. Na de produtos, cada aba é uma categoria, com as colunas da ficha técnica; as colunas com * são obrigatórias.",
       "Preencha e envie para conferir: nada é salvo nesta etapa. Você vê o que está pronto, o que tem problema (com a aba e a linha) e o que parece repetido. Depois é só importar; as linhas com problema ficam de fora para você corrigir e enviar de novo.",
-      "Até 500 itens por arquivo, de até 2 MB. Os produtos entram inativos porque ainda não têm foto: adicione uma foto em cada um e ative. Os serviços entram ativos (sem foto, aparece a logo da loja).",
+      "Até 500 itens por arquivo, de até 2 MB. Os produtos entram inativos porque ainda não têm foto: envie as fotos em lote e ative. Os serviços entram ativos (sem foto, aparece a logo da loja).",
+    ],
+    link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },
+  },
+  {
+    id: "fotos-em-lote",
+    topico: "catalogo",
+    pergunta: "Como envio as fotos de vários produtos de uma vez?",
+    resposta: [
+      "Em Produtos, toque em Enviar fotos em lote. Dê a cada foto o nome do SKU ou do código de barras do produto (ex.: RAC-001.jpg ou 7891000100103.jpg). Para mais fotos do mesmo produto, use RAC-001 (2).jpg, RAC-001 (3).jpg; a foto sem número vira a principal.",
+      "Escolha as fotos (até 500 por vez) e confira antes de enviar: você vê quais produtos vão receber foto e quais arquivos ficam de fora, com o motivo. Por padrão, só os produtos sem foto recebem as novas; marque a opção para adicionar também aos que já têm.",
+      "As fotos são reduzidas antes do envio, para ficarem leves sem perder qualidade na vitrine. No final, um botão ativa de uma vez os produtos que receberam foto.",
     ],
     link: { rotulo: "Abrir Produtos", destino: "/lojista/produtos" },
   },

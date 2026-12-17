@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, ChevronRight, FileSpreadsheet, Info, Plus, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, FileSpreadsheet, Images, Info, Plus, Search } from "lucide-react";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pc-verde-700/40";
 
@@ -20,9 +20,21 @@ export function CabecalhoCatalogo({ titulo, subtitulo, imagem }) {
   );
 }
 
-/** Botão de novo item e busca na lista (lado a lado também no celular). */
-/** Botão "Novo", busca e (opcional) o atalho para importar por planilha. */
-export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder, aoImportar }) {
+function BotaoAtalho({ aoClicar, Icone, children }) {
+  return (
+    <button
+      type="button"
+      onClick={aoClicar}
+      className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-pc-pill px-2 text-sm font-semibold text-pc-verde-700 hover:bg-pc-verde-100 ${FOCO}`}
+    >
+      <Icone size={18} aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
+/** Botão "Novo" e busca (lado a lado também no celular) e, opcionais, os atalhos de importar planilha e enviar fotos em lote. */
+export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder, aoImportar, aoEnviarFotos }) {
   return (
     <div className="space-y-2">
       <div className="flex gap-2 sm:gap-3">
@@ -46,16 +58,18 @@ export function BarraCatalogo({ rotuloNovo, aoNovo, busca, aoBuscar, placeholder
           />
         </label>
       </div>
-      {aoImportar && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={aoImportar}
-            className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-pc-pill px-3 text-sm font-semibold text-pc-verde-700 hover:bg-pc-verde-100 ${FOCO}`}
-          >
-            <FileSpreadsheet size={18} aria-hidden="true" />
-            Importar planilha
-          </button>
+      {(aoImportar || aoEnviarFotos) && (
+        <div className="flex flex-wrap justify-end gap-1">
+          {aoImportar && (
+            <BotaoAtalho aoClicar={aoImportar} Icone={FileSpreadsheet}>
+              Importar planilha
+            </BotaoAtalho>
+          )}
+          {aoEnviarFotos && (
+            <BotaoAtalho aoClicar={aoEnviarFotos} Icone={Images}>
+              Enviar fotos em lote
+            </BotaoAtalho>
+          )}
         </div>
       )}
     </div>
