@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LIMITE_BYTES, aceitoSemConverter, formatoPeloConteudo, medidasReduzidas, trocarExtensao } from "./prepararImagem.js";
+import { FOTO_LEVE_BYTES, LIMITE_BYTES, aceitoSemConverter, formatoPeloConteudo, medidasReduzidas, precisaConverter, trocarExtensao } from "./prepararImagem.js";
 
 test("formatoPeloConteudo: reconhece JPG e PNG pelo conteúdo, não pelo nome", () => {
   assert.equal(formatoPeloConteudo(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "jpeg");
@@ -15,6 +15,18 @@ test("aceitoSemConverter: só JPG/PNG de até 5 MB passam direto", () => {
   assert.equal(aceitoSemConverter("png", LIMITE_BYTES), true);
   assert.equal(aceitoSemConverter("jpeg", LIMITE_BYTES + 1), false);
   assert.equal(aceitoSemConverter(null, 1000), false);
+});
+
+test("precisaConverter: com otimizar, foto aceita mas pesada também é reduzida", () => {
+  assert.equal(precisaConverter("jpeg", FOTO_LEVE_BYTES + 1), false);
+  assert.equal(precisaConverter("jpeg", FOTO_LEVE_BYTES + 1, true), true);
+  assert.equal(precisaConverter("png", FOTO_LEVE_BYTES, true), false);
+  assert.equal(precisaConverter(null, 1000, true), true);
+  assert.equal(precisaConverter("jpeg", LIMITE_BYTES + 1), true);
+});
+
+test("medidasReduzidas: lado máximo informado (fotos de produto: 1600 px)", () => {
+  assert.deepEqual(medidasReduzidas(4000, 3000, 1600), { largura: 1600, altura: 1200 });
 });
 
 test("medidasReduzidas: limita o maior lado e mantém a proporção; não aumenta imagem pequena", () => {

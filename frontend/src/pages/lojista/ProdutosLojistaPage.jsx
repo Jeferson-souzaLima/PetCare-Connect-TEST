@@ -2,7 +2,7 @@ import { getMediaUrl, IMAGEM_PADRAO_PRODUTO } from "@/services/mediaUrl";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import api from "@/services/api";
-import { contarPorSelo, dadosDaEdicao, FILTROS_PRODUTO, filtrarPorNome, filtrarPorSelo, seloDoItem, semEstoque } from "@/utils/catalogoLojista";
+import { contarPorSelo, dadosDaEdicao, FILTROS_PRODUTO, filtrarPorNome, filtrarPorSelo, seloDoItem } from "@/utils/catalogoLojista";
 import { CAMPO, CAMPO_ARQUIVO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
 import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
@@ -10,6 +10,8 @@ import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar
 import { CamposPromocao } from "@/components/lojista/catalogo/CamposPromocao";
 import { CamposFichaTecnica } from "@/components/lojista/catalogo/CamposFichaTecnica";
 import { ModalImportacao } from "@/components/lojista/catalogo/ModalImportacao";
+import { ModalFotosEmLote } from "@/components/lojista/catalogo/ModalFotosEmLote";
+import { alterarAtivoProduto, enviarImagensProduto } from "@/services/produtoService";
 import { CamposEmbalagem, CamposMarcaConteudo } from "@/components/lojista/catalogo/CamposComunsProduto";
 import { PrecoCatalogo } from "@/components/lojista/catalogo/PrecoCatalogo";
 import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
@@ -55,6 +57,7 @@ export default function ProdutosLojistaPage() {
   const [salvando, setSalvando] = useState(false);
   const [produtoEditando, setProdutoEditando] = useState(null);
   const [importando, setImportando] = useState(false);
+  const [enviandoFotos, setEnviandoFotos] = useState(false);
   // Impulsionamento: { [produto_id]: data de fim } e o produto com a compra aberta.
   const { impulsionados, aVenda } = useMeusImpulsionamentos("produto");
   const [produtoImpulsionando, setProdutoImpulsionando] = useState(null);
@@ -141,7 +144,7 @@ export default function ProdutosLojistaPage() {
     setSalvando(true);
     try {
       // Prepara as imagens antes de criar o produto: se uma não puder ser usada, nada é criado.
-      const imagensProntas = await prepararImagens(imagensFiles);
+      const imagensProntas = await prepararImagens(imagensFiles, { otimizar: true });
 
       let produtoId = produtoEditando?.id;
       if (produtoEditando) {
@@ -153,9 +156,7 @@ export default function ProdutosLojistaPage() {
 
       if (imagensProntas.length > 0) {
         try {
-          const formData = new FormData();
-          imagensProntas.forEach((file) => formData.append("imagens", file));
-          await api.post(`/produtos/${produtoId}/imagens`, formData);
+          await enviarImagensProduto(produtoId, imagensProntas);
         } catch (erroImagem) {
           // O produto já foi salvo: a tela passa a editá-lo, para tentar só a imagem de novo sem duplicar.
           if (!produtoEditando) setProdutoEditando({ ...form, id: produtoId, imagens: [] });
@@ -245,11 +246,7 @@ export default function ProdutosLojistaPage() {
   // ===============================
   const toggleAtivo = async (produto) => {
     try {
-      // Sem o estoque: a lista pode estar desatualizada e o servidor mantém o atual.
-      await api.put(`/produtos/${produto.id}`, {
-        ...semEstoque(produto),
-        ativo: produto.ativo ? 0 : 1,
-      });
+      await alterarAtivoProduto(produto, !produto.ativo);
 
       carregarProdutos();
     } catch (erro) {
@@ -271,7 +268,7 @@ export default function ProdutosLojistaPage() {
 
       <CabecalhoCatalogo titulo="Meus Produtos" subtitulo="Gerencie os produtos da sua loja." imagem="/midia/site/lojista/produtos.webp" />
       <RetornoImpulsionamento />
-      <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." aoImportar={() => setImportando(true)} />
+      <BarraCatalogo rotuloNovo="Novo Produto" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar produto..." aoImportar={() => setImportando(true)} aoEnviarFotos={() => setEnviandoFotos(true)} />
 
       {produtos.length > 0 && (
         <FiltrosCatalogo filtros={FILTROS_PRODUTO} contagem={contarPorSelo(produtos, ESTOQUE)} ativo={filtro} aoFiltrar={filtrar} />
@@ -284,7 +281,7 @@ export default function ProdutosLojistaPage() {
 
       {produtosSemFoto > 0 && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          {produtosSemFoto === 1 ? "1 produto está" : `${produtosSemFoto} produtos estão`} sem foto e não pode{produtosSemFoto === 1 ? "" : "m"} ser ativado{produtosSemFoto === 1 ? "" : "s"}. Edite, adicione uma foto e ative.
+          {produtosSemFoto === 1 ? "1 produto está" : `${produtosSemFoto} produtos estão`} sem foto e não pode{produtosSemFoto === 1 ? "" : "m"} ser ativado{produtosSemFoto === 1 ? "" : "s"}. Edite e adicione uma foto, ou use “Enviar fotos em lote”.
         </p>
       )}
 
@@ -336,6 +333,7 @@ export default function ProdutosLojistaPage() {
       <DicaCatalogo texto="Mantenha seus produtos sempre atualizados para oferecer a melhor experiência aos clientes." />
 
       {importando && <ModalImportacao tipo="produtos" aoFechar={() => setImportando(false)} aoImportar={carregarProdutos} />}
+      {enviandoFotos && <ModalFotosEmLote produtos={produtos} aoFechar={() => setEnviandoFotos(false)} aoAtualizar={carregarProdutos} />}
 
       {produtoImpulsionando && (
         <ModalImpulsionar

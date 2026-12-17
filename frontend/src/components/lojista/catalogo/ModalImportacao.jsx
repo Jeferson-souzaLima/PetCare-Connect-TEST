@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, X, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileSpreadsheet } from "lucide-react";
 import { CAMPO_ARQUIVO } from "@/components/lojista/estilosFormulario";
+import { ContagemConferencia, GrupoConferencia, JanelaLote, ListaConferencia } from "@/components/lojista/catalogo/ConferenciaLote";
 import { baixarModelo, conferirPlanilha, importarPlanilha } from "@/services/importacaoService";
 
 const TEXTOS = {
@@ -9,7 +10,7 @@ const TEXTOS = {
     modelo: "Uma aba por categoria, com as colunas da ficha técnica e as instruções de preenchimento.",
     singular: "produto",
     plural: "produtos",
-    depois: "Os produtos entram inativos: em Meus Produtos, adicione uma foto em cada um e ative.",
+    depois: "Os produtos entram inativos. Em Meus Produtos, use “Enviar fotos em lote” (o nome de cada foto é o SKU ou o código de barras) e ative os produtos no final.",
   },
   servicos: {
     titulo: "Importar serviços por planilha",
@@ -29,56 +30,22 @@ const ERRO_PADRAO = {
 const quantos = (n, { singular, plural }) => `${n} ${n === 1 ? singular : plural}`;
 const onde = ({ aba, linha }, tipo) => (tipo === "produtos" ? `${aba} · linha ${linha}` : `Linha ${linha}`);
 
-function ListaDeLinhas({ itens, tipo, cor }) {
-  return (
-    <ul className={`max-h-48 space-y-1.5 overflow-y-auto rounded-xl p-3 text-sm ${cor}`}>
-      {itens.map((item) => (
-        <li key={`${item.aba}-${item.linha}-${item.mensagem ?? item.nome}`}>
-          <span className="font-semibold">{onde(item, tipo)}:</span> {item.mensagem ?? item.nome}
-        </li>
-      ))}
-    </ul>
-  );
-}
+/** Linhas da planilha no formato da lista: onde está e o que aconteceu. */
+const comoItens = (linhas, tipo) => linhas.map((linha) => ({ titulo: onde(linha, tipo), mensagem: linha.mensagem ?? linha.nome }));
 
 /** Resultado da conferência: o que está pronto, o que fica de fora e o que vale conferir. */
 function Conferencia({ analise, tipo, textos }) {
   const { prontos, problemas, avisos } = analise;
   return (
     <div className="space-y-3">
-      <p className="flex flex-wrap gap-2 text-sm font-semibold">
-        <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-green-900">
-          <CheckCircle2 size={16} aria-hidden="true" /> {quantos(prontos.length, textos)} pronto{prontos.length === 1 ? "" : "s"}
-        </span>
-        {problemas.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-3 py-1 text-red-800">
-            <XCircle size={16} aria-hidden="true" /> {problemas.length} com problema
-          </span>
-        )}
-        {avisos.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-amber-900">
-            <AlertTriangle size={16} aria-hidden="true" /> {avisos.length} para conferir
-          </span>
-        )}
-      </p>
-
-      {problemas.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-sm font-bold text-red-800">Ficam de fora (corrija e envie de novo só essas linhas)</h3>
-          <ListaDeLinhas itens={problemas} tipo={tipo} cor="bg-red-50 text-red-900" />
-        </div>
-      )}
-      {avisos.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-sm font-bold text-amber-900">Entram, mas vale conferir</h3>
-          <ListaDeLinhas itens={avisos} tipo={tipo} cor="bg-amber-50 text-amber-900" />
-        </div>
-      )}
+      <ContagemConferencia prontos={`${quantos(prontos.length, textos)} pronto${prontos.length === 1 ? "" : "s"}`} problemas={problemas.length} avisos={avisos.length} />
+      <GrupoConferencia titulo="Ficam de fora (corrija e envie de novo só essas linhas)" itens={comoItens(problemas, tipo)} cor="bg-red-50 text-red-900" corTitulo="text-red-800" />
+      <GrupoConferencia titulo="Entram, mas vale conferir" itens={comoItens(avisos, tipo)} cor="bg-amber-50 text-amber-900" corTitulo="text-amber-900" />
       {prontos.length > 0 && (
         <details className="rounded-xl border border-gray-200 p-3">
           <summary className="cursor-pointer text-sm font-semibold text-green-900">Ver os {quantos(prontos.length, textos)} prontos</summary>
           <div className="mt-2">
-            <ListaDeLinhas itens={prontos} tipo={tipo} cor="bg-gray-50 text-gray-800" />
+            <ListaConferencia itens={comoItens(prontos, tipo)} cor="bg-gray-50 text-gray-800" />
           </div>
         </details>
       )}
@@ -126,97 +93,86 @@ export function ModalImportacao({ tipo, aoFechar, aoImportar }) {
   const prontos = analise?.prontos.length ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="titulo-importacao" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-lg">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id="titulo-importacao" className="flex items-center gap-2 text-xl font-bold text-green-900">
-            <FileSpreadsheet aria-hidden="true" /> {textos.titulo}
-          </h2>
-          <button type="button" onClick={aoFechar} aria-label="Fechar" className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100">
-            <X size={20} />
-          </button>
+    <JanelaLote id="titulo-importacao" titulo={textos.titulo} Icone={FileSpreadsheet} aoFechar={aoFechar}>
+      {criados !== null ? (
+        <div className="space-y-4" role="status">
+          <p className="flex items-center gap-2 rounded-xl bg-green-50 p-4 font-semibold text-green-900">
+            <CheckCircle2 aria-hidden="true" /> {quantos(criados, textos)} importado{criados === 1 ? "" : "s"}.
+          </p>
+          <p className="text-sm text-gray-700">{textos.depois}</p>
+          <div className="flex justify-end">
+            <button type="button" onClick={aoFechar} className="rounded-xl bg-[#0E5617] px-4 py-2 text-white">
+              Concluir
+            </button>
+          </div>
         </div>
+      ) : (
+        <div className="space-y-5">
+          <section className="space-y-2">
+            <h3 className="font-semibold text-gray-800">1. Baixe a planilha modelo</h3>
+            <p className="text-sm text-gray-600">{textos.modelo}</p>
+            <button
+              type="button"
+              onClick={() => executar("modelo", () => baixarModelo(tipo))}
+              disabled={ocupado !== null}
+              className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E5617] px-4 py-2 font-semibold text-[#0E5617] hover:bg-green-50 disabled:opacity-60"
+            >
+              <Download size={18} aria-hidden="true" /> {ocupado === "modelo" ? "Baixando..." : "Baixar modelo"}
+            </button>
+          </section>
 
-        {criados !== null ? (
-          <div className="space-y-4" role="status">
-            <p className="flex items-center gap-2 rounded-xl bg-green-50 p-4 font-semibold text-green-900">
-              <CheckCircle2 aria-hidden="true" /> {quantos(criados, textos)} importado{criados === 1 ? "" : "s"}.
+          <section className="space-y-2">
+            <h3 className="font-semibold text-gray-800">2. Preencha e envie para conferir</h3>
+            <p className="text-sm text-gray-600">Nada é salvo nesta etapa: você vê o que está pronto e o que precisa de ajuste.</p>
+            <input
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              aria-label="Escolher a planilha preenchida"
+              onChange={(e) => {
+                setArquivo(e.target.files?.[0] ?? null);
+                setAnalise(null);
+                setErro("");
+              }}
+              className={CAMPO_ARQUIVO}
+            />
+            <button
+              type="button"
+              onClick={conferir}
+              disabled={!arquivo || ocupado !== null}
+              className="rounded-xl bg-[#0E5617] px-4 py-2 font-semibold text-white disabled:opacity-60"
+            >
+              {ocupado === "conferir" ? "Conferindo..." : "Conferir planilha"}
+            </button>
+          </section>
+
+          {erro && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
+              {erro}
             </p>
-            <p className="text-sm text-gray-700">{textos.depois}</p>
-            <div className="flex justify-end">
-              <button type="button" onClick={aoFechar} className="rounded-xl bg-[#0E5617] px-4 py-2 text-white">
-                Concluir
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-5">
-            <section className="space-y-2">
-              <h3 className="font-semibold text-gray-800">1. Baixe a planilha modelo</h3>
-              <p className="text-sm text-gray-600">{textos.modelo}</p>
-              <button
-                type="button"
-                onClick={() => executar("modelo", () => baixarModelo(tipo))}
-                disabled={ocupado !== null}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0E5617] px-4 py-2 font-semibold text-[#0E5617] hover:bg-green-50 disabled:opacity-60"
-              >
-                <Download size={18} aria-hidden="true" /> {ocupado === "modelo" ? "Baixando..." : "Baixar modelo"}
-              </button>
+          )}
+
+          {analise && (
+            <section aria-live="polite" className="space-y-3 border-t border-gray-100 pt-4">
+              <h3 className="font-semibold text-gray-800">3. Confira e importe</h3>
+              <Conferencia analise={analise} tipo={tipo} textos={textos} />
+              {prontos > 0 && <p className="text-sm text-gray-600">{textos.depois}</p>}
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={aoFechar} className="rounded-xl bg-gray-200 px-4 py-2">
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={importar}
+                  disabled={prontos === 0 || ocupado !== null}
+                  className="rounded-xl bg-[#0E5617] px-4 py-2 font-semibold text-white disabled:opacity-60"
+                >
+                  {ocupado === "importar" ? "Importando..." : `Importar ${quantos(prontos, textos)}`}
+                </button>
+              </div>
             </section>
-
-            <section className="space-y-2">
-              <h3 className="font-semibold text-gray-800">2. Preencha e envie para conferir</h3>
-              <p className="text-sm text-gray-600">Nada é salvo nesta etapa: você vê o que está pronto e o que precisa de ajuste.</p>
-              <input
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                aria-label="Escolher a planilha preenchida"
-                onChange={(e) => {
-                  setArquivo(e.target.files?.[0] ?? null);
-                  setAnalise(null);
-                  setErro("");
-                }}
-                className={CAMPO_ARQUIVO}
-              />
-              <button
-                type="button"
-                onClick={conferir}
-                disabled={!arquivo || ocupado !== null}
-                className="rounded-xl bg-[#0E5617] px-4 py-2 font-semibold text-white disabled:opacity-60"
-              >
-                {ocupado === "conferir" ? "Conferindo..." : "Conferir planilha"}
-              </button>
-            </section>
-
-            {erro && (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-800">
-                {erro}
-              </p>
-            )}
-
-            {analise && (
-              <section aria-live="polite" className="space-y-3 border-t border-gray-100 pt-4">
-                <h3 className="font-semibold text-gray-800">3. Confira e importe</h3>
-                <Conferencia analise={analise} tipo={tipo} textos={textos} />
-                {prontos > 0 && <p className="text-sm text-gray-600">{textos.depois}</p>}
-                <div className="flex justify-end gap-3">
-                  <button type="button" onClick={aoFechar} className="rounded-xl bg-gray-200 px-4 py-2">
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={importar}
-                    disabled={prontos === 0 || ocupado !== null}
-                    className="rounded-xl bg-[#0E5617] px-4 py-2 font-semibold text-white disabled:opacity-60"
-                  >
-                    {ocupado === "importar" ? "Importando..." : `Importar ${quantos(prontos, textos)}`}
-                  </button>
-                </div>
-              </section>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+        </div>
+      )}
+    </JanelaLote>
   );
 }

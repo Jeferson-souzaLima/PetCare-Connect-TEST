@@ -109,7 +109,7 @@ export default function ImagensLojaAdmin({ lojaId }) {
                 rotulo="Enviar imagens"
                 multiplo
                 ocupado={enviando === `produto-${produto.id}`}
-                aoEscolher={(arquivos) => enviar(`produto-${produto.id}`, async () => enviarImagensProdutoAdmin(produto.id, await prepararImagens(arquivos)), "Não foi possível enviar as imagens.")}
+                aoEscolher={(arquivos) => enviar(`produto-${produto.id}`, async () => enviarImagensProdutoAdmin(produto.id, await prepararImagens(arquivos, { otimizar: true })), "Não foi possível enviar as imagens.")}
               />
             </li>
           ))}
