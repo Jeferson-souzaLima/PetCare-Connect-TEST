@@ -36,6 +36,14 @@ export const FILTROS_PRODUTO = [
   { id: "inativo", rotulo: "Inativos" },
 ];
 
+/** Filtros da lista de serviços do lojista (serviço não tem estoque). */
+export const FILTROS_SERVICO = FILTROS_PRODUTO.filter((filtro) => filtro.id !== "sem_estoque");
+
+/** Filtro da URL, se for um da lista; senão "todos". */
+export function filtroValido(filtros, filtro) {
+  return filtros.some((f) => f.id === filtro) ? filtro : "todos";
+}
+
 /** Itens com o selo do filtro ("todos" ou filtro desconhecido: todos os itens). */
 export function filtrarPorSelo(itens, filtro, opcoes) {
   if (!FILTROS_PRODUTO.some((f) => f.id === filtro && f.id !== "todos")) return itens;
