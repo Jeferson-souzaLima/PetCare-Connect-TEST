@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import api from "@/services/api";
 import { enviarFotoServico, removerFotoServico } from "@/services/servicoService";
 import { useMeusImpulsionamentos } from "@/hooks/useMeusImpulsionamentos";
 import { formatarData } from "@/utils/formatadores";
-import { filtrarPorNome, seloDoItem } from "@/utils/catalogoLojista";
+import { contarPorSelo, FILTROS_SERVICO, filtrarPorNome, filtrarPorSelo, filtroValido, seloDoItem } from "@/utils/catalogoLojista";
 import { prepararImagem } from "@/utils/prepararImagem";
 import { CAMPO, ROTULO } from "@/components/lojista/estilosFormulario";
 import { CartaoItemCatalogo } from "@/components/lojista/catalogo/CartaoItemCatalogo";
-import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
+import { BarraCatalogo, CabecalhoCatalogo, DicaCatalogo, FiltrosCatalogo, ListaCatalogo } from "@/components/lojista/catalogo/ElementosCatalogo";
 import { RetornoImpulsionamento, SeloImpulsionado } from "@/components/lojista/catalogo/Impulsionamento";
 import { ModalImpulsionar } from "@/components/lojista/catalogo/ModalImpulsionar";
 import { CampoFotoServico } from "@/components/lojista/catalogo/CampoFotoServico";
@@ -40,6 +40,10 @@ export default function ServicosLojistaPage() {
   // Logo da loja (carregada pelo layout do lojista): é o que aparece no serviço sem foto.
   const logo = useOutletContext()?.loja?.imagem;
   const [busca, setBusca] = useState("");
+  // O filtro fica na URL (?filtro=inativo), como na lista de produtos.
+  const [parametros, setParametros] = useSearchParams();
+  const filtro = filtroValido(FILTROS_SERVICO, parametros.get("filtro"));
+  const filtrar = (id) => setParametros(id === "todos" ? {} : { filtro: id }, { replace: true });
   const [arquivoFoto, setArquivoFoto] = useState(null);
   const [removendoFoto, setRemovendoFoto] = useState(false);
 
@@ -185,7 +189,7 @@ export default function ServicosLojistaPage() {
     return <p className="text-center mt-10">Usuário não logado.</p>;
   }
 
-  const servicosVisiveis = filtrarPorNome(servicos, busca);
+  const servicosVisiveis = filtrarPorSelo(filtrarPorNome(servicos, busca), filtro);
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-4 pb-12 pt-4 sm:pt-6">
@@ -193,7 +197,11 @@ export default function ServicosLojistaPage() {
       <RetornoImpulsionamento />
       <BarraCatalogo rotuloNovo="Novo Serviço" aoNovo={abrirNovo} busca={busca} aoBuscar={setBusca} placeholder="Buscar serviço..." aoImportar={() => setImportando(true)} />
 
-      <ListaCatalogo rotulo="Serviços" carregando={loading} total={servicos.length} itens={servicosVisiveis} busca={busca} vazio="Nenhum serviço cadastrado.">
+      {servicos.length > 0 && (
+        <FiltrosCatalogo filtros={FILTROS_SERVICO} contagem={contarPorSelo(servicos)} ativo={filtro} aoFiltrar={filtrar} />
+      )}
+
+      <ListaCatalogo rotulo="Serviços" carregando={loading} total={servicos.length} itens={servicosVisiveis} busca={busca} vazio="Nenhum serviço cadastrado." semResultado="Nenhum serviço neste filtro.">
         {servicosVisiveis.map((servico) => (
           <CartaoItemCatalogo
             key={servico.id}

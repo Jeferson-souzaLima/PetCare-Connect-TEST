@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contarPorSelo, dadosDaEdicao, filtrarPorNome, filtrarPorSelo, seloDoItem, semEstoque } from "./catalogoLojista.js";
+import { contarPorSelo, dadosDaEdicao, FILTROS_SERVICO, filtrarPorNome, filtrarPorSelo, filtroValido, seloDoItem, semEstoque } from "./catalogoLojista.js";
 
 test("filtrarPorNome: ignora acentos e maiúsculas; busca vazia mostra tudo", () => {
   const itens = [{ nome: "Ração Origens" }, { nome: "Coleira" }];
@@ -37,4 +37,14 @@ test("dadosDaEdicao: estoque só vai quando o lojista mudou o número", () => {
   assert.equal(dadosDaEdicao({ ...original, estoque: "8" }, original).estoque, "8");
   assert.equal(dadosDaEdicao({ ...original, estoque: "0" }, original).estoque, "0", "zerar também é mudança");
   assert.deepEqual(semEstoque(original), { id: 1, nome: "Ração", preco: "10.00", ativo: 1 });
+});
+
+test("serviços: filtros sem estoque e filtro da URL desconhecido vira Todos", () => {
+  assert.deepEqual(FILTROS_SERVICO.map((f) => f.id), ["todos", "ativo", "inativo"]);
+  assert.equal(filtroValido(FILTROS_SERVICO, "inativo"), "inativo");
+  assert.equal(filtroValido(FILTROS_SERVICO, "sem_estoque"), "todos");
+  assert.equal(filtroValido(FILTROS_SERVICO, null), "todos");
+  const servicos = [{ id: 1, ativo: 1 }, { id: 2, ativo: 0 }, { id: 3, ativo: "1" }];
+  assert.deepEqual(filtrarPorSelo(servicos, "ativo").map((s) => s.id), [1, 3]);
+  assert.deepEqual(contarPorSelo(servicos), { todos: 3, ativo: 2, sem_estoque: 0, inativo: 1 });
 });
