@@ -4,6 +4,8 @@
  * (um .xlsx é um zip; um arquivo pequeno pode se expandir em gigabytes na memória).
  */
 
+const JSZip = require('jszip');
+
 /** Texto sem acentos, minúsculo e com espaços simples (para comparar títulos e opções). */
 function normalizar(texto) {
     return String(texto ?? '')
@@ -44,6 +46,28 @@ function numeroDaPlanilha(valor) {
     return valor;
 }
 
+const LIGACAO_DE_NOTA = /<Relationship\b[^>]*Type="[^"]*\/(?:comments|vmlDrawing)"[^>]*\/>/g;
+const LIGACOES_DA_ABA = /^xl\/worksheets\/_rels\/[^/]+\.rels$/;
+
+/**
+ * Tira das abas as ligações das notas (comentários das células): a importação não lê notas, e o
+ * exceljs não abre notas ligadas por caminho absoluto, como gravam o openpyxl e as ferramentas
+ * que preenchem planilhas por script. Sem notas, devolve o próprio buffer.
+ */
+async function semNotas(buffer) {
+    const zip = await JSZip.loadAsync(buffer);
+    let mudou = false;
+    for (const nome of Object.keys(zip.files).filter((n) => LIGACOES_DA_ABA.test(n))) {
+        const xml = await zip.file(nome).async('string');
+        const limpo = xml.replace(LIGACAO_DE_NOTA, '');
+        if (limpo !== xml) {
+            zip.file(nome, limpo);
+            mudou = true;
+        }
+    }
+    return mudou ? zip.generateAsync({ type: 'nodebuffer' }) : buffer;
+}
+
 const ASSINATURA_FIM = 0x06054b50;
 const ASSINATURA_ARQUIVO = 0x02014b50;
 
@@ -72,4 +96,4 @@ function tamanhoDescompactado(buffer) {
     return null;
 }
 
-module.exports = { normalizar, valorDaCelula, numeroDaPlanilha, tamanhoDescompactado };
+module.exports = { normalizar, valorDaCelula, numeroDaPlanilha, tamanhoDescompactado, semNotas };

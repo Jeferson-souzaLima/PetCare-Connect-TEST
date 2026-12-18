@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const ExcelJS = require('exceljs');
+const JSZip = require('jszip');
 const { comServidor, pedir, simularBanco, token, USUARIOS } = require('./apoioAcesso');
 
 const db = require('../db');
@@ -99,7 +100,8 @@ test('conferência: regras do cadastro, SKU único, avisos de repetidos e linha 
             { ...RACAO, Nome: 'Ração Velha' },
             {}
         ],
-        Brinquedos: [{ Nome: 'Bola', 'Preço (R$)': 20, Estoque: 3, Marca: 'Kong', 'Conteúdo': 1, Unidade: 'unidade(s)', 'Indicado para': 'Cachorro', Tamanho: 'm' }]
+        Brinquedos: [{ Nome: 'Bola', 'Preço (R$)': 20, Estoque: 3, Marca: 'Kong', 'Conteúdo': 1, Unidade: 'unidade(s)', 'Indicado para': 'Cachorro', Tamanho: 'm' },
+            { Nome: 'Caixa', 'Preço (R$)': 90, Estoque: 1, Marca: 'Furacão', 'Conteúdo': 1, Unidade: 'un', 'Indicado para': 'Gato', Tamanho: 'Nº 2' }]
     });
     const { prontos, problemas, avisos } = await importacao.analisarProdutos(arquivo, 2);
 
@@ -114,11 +116,12 @@ test('conferência: regras do cadastro, SKU único, avisos de repetidos e linha 
     assert.deepEqual(JSON.parse(bola.produto.ficha), { especies: ['Cachorro'], tamanho: 'M' });
     assert.equal('loja_id' in racao.produto, false, 'a loja vem do login, não da planilha');
 
-    assert.deepEqual(problemas.map((p) => [p.aba, p.linha]), [['Rações', 4], ['Rações', 5], ['Rações', 6], ['Rações', 7]]);
+    assert.deepEqual(problemas.map((p) => [p.aba, p.linha]), [['Rações', 4], ['Rações', 5], ['Rações', 6], ['Rações', 7], ['Brinquedos', 4]]);
     assert.match(problemas[0].mensagem, /marca/);
     assert.match(problemas[1].mensagem, /"Dinossauro" não é uma opção/);
     assert.match(problemas[2].mensagem, /já está em outro produto/);
     assert.match(problemas[3].mensagem, /se repete na planilha \(aba Rações, linha 3\)/);
+    assert.match(problemas[4].mensagem, /Tamanho: "Nº 2" não é uma opção\. Use: PP, P, M, G, GG, Único/);
 
     assert.deepEqual(avisos.map((a) => a.linha), [3, 8]);
     assert.match(avisos[0].mensagem, /código de barras/);
@@ -141,6 +144,27 @@ test('arquivo que não é do modelo, sem colunas obrigatórias ou com linhas dem
 
     const muitas = await preencher(await importacao.modeloDeProdutos(), { 'Rações': Array.from({ length: importacao.LIMITE_LINHAS + 1 }, () => RACAO) });
     await assert.rejects(importacao.analisarProdutos(muitas, 2), { status: 400, message: /limite é 500/ });
+});
+
+test('planilha regravada por outro programa (notas com caminho absoluto, como o openpyxl) é lida', async (t) => {
+    bancoDaImportacao(t);
+    const zip = await JSZip.loadAsync(await preencher(await importacao.modeloDeProdutos(), { 'Rações': [RACAO] }));
+    for (const nome of Object.keys(zip.files).filter((n) => n.startsWith('xl/worksheets/_rels/') && n.endsWith('.rels'))) {
+        const xml = await zip.file(nome).async('string');
+        zip.file(nome, xml.replaceAll('Target="../', 'Target="/xl/'));
+    }
+    const comoOpenpyxl = await zip.generateAsync({ type: 'nodebuffer' });
+
+    await assert.rejects(new ExcelJS.Workbook().xlsx.load(comoOpenpyxl));
+    const analise = await importacao.analisarProdutos(comoOpenpyxl, 2);
+    assert.equal(analise.prontos.length, 1);
+    assert.deepEqual(analise.problemas, []);
+});
+
+test('modelo trocado: a planilha de serviços em produtos (e o contrário) diz onde importar', async (t) => {
+    bancoDaImportacao(t);
+    await assert.rejects(importacao.analisarProdutos(await importacao.modeloDeServicos(), 2), { status: 400, message: /planilha de serviços.*Meus Serviços/ });
+    await assert.rejects(importacao.analisarServicos(await importacao.modeloDeProdutos(), 2), { status: 400, message: /planilha de produtos.*Meus Produtos/ });
 });
 
 /** Envia a planilha como o site envia (multipart, campo "planilha"). */

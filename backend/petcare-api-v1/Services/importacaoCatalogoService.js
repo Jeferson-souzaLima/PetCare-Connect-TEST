@@ -6,7 +6,7 @@
  */
 const ExcelJS = require('exceljs');
 const { consultar, erroDeNegocio } = require('../utils/transacao');
-const { normalizar, numeroDaPlanilha, tamanhoDescompactado, valorDaCelula } = require('../utils/planilha');
+const { normalizar, numeroDaPlanilha, semNotas, tamanhoDescompactado, valorDaCelula } = require('../utils/planilha');
 const { produtoNovoParaGravar, servicoNovoParaGravar } = require('../utils/validarCatalogo');
 const { CAMPOS_SERVICO, UNIDADES_CONTEUDO, camposDoProduto } = require('../Config/fichaTecnica');
 
@@ -87,8 +87,10 @@ function lerValor(col, bruto) {
             return { valor: typeof bruto === 'number' ? String(Math.round(bruto)) : String(bruto) };
         case 'unidade':
             return { valor: UNIDADE_POR_TEXTO.get(normalizar(bruto)) ?? String(bruto) };
-        case 'opcao':
-            return { valor: opcaoDaLista(col.opcoes, bruto) ?? String(bruto) };
+        case 'opcao': {
+            const opcao = opcaoDaLista(col.opcoes, bruto);
+            return opcao ? { valor: opcao } : { erro: `${col.rotulo}: "${String(bruto).trim()}" não é uma opção. Use: ${col.opcoes.join(', ')}.` };
+        }
         case 'sim_nao': {
             const texto = normalizar(bruto);
             if (SIM.includes(texto)) return { valor: true };
@@ -167,12 +169,20 @@ async function abrirPlanilha(buffer) {
     if (tamanho > LIMITE_DESCOMPACTADO) throw erroDeNegocio(400, 'A planilha é grande demais. Divida em arquivos menores.');
     const pasta = new ExcelJS.Workbook();
     try {
-        await pasta.xlsx.load(buffer);
+        await pasta.xlsx.load(await semNotas(buffer));
     } catch (erro) {
         throw Object.assign(erroDeNegocio(400, ARQUIVO_INVALIDO), { cause: erro });
     }
     return pasta;
 }
+
+/** Se a planilha é o modelo do outro tipo (o título das instruções diz "planilha de produtos" ou "de serviços"). */
+const ehModeloDe = (pasta, tipo) => normalizar(valorDaCelula(pasta.worksheets[0]?.getCell('A1'))).includes(`planilha de ${tipo}`);
+
+const MODELO_TROCADO = {
+    produtos: 'Esta é a planilha de serviços. Para cadastrar serviços, use "Importar planilha" em Meus Serviços.',
+    servicos: 'Esta é a planilha de produtos. Para cadastrar produtos, use "Importar planilha" em Meus Produtos.'
+};
 
 function conferirLimite(linhas, tipo) {
     if (linhas.length > LIMITE_LINHAS) {
@@ -280,6 +290,7 @@ async function analisarProdutos(buffer, lojaId) {
         problemas.push(...lida.problemas);
         linhas.push(...lida.linhas.map((linha) => ({ ...linha, categoria })));
     }
+    if (!abasDoModelo && ehModeloDe(pasta, 'servicos')) throw erroDeNegocio(400, MODELO_TROCADO.produtos);
     if (!abasDoModelo) throw erroDeNegocio(400, 'Não encontramos as abas de categoria do modelo. Baixe a planilha modelo e preencha nela.');
     conferirLimite(linhas, 'produtos');
 
@@ -290,6 +301,7 @@ async function analisarProdutos(buffer, lojaId) {
 async function analisarServicos(buffer, lojaId) {
     const pasta = await abrirPlanilha(buffer);
     const planilha = pasta.worksheets.find((p) => normalizar(p.name) === normalizar(ABA_SERVICOS));
+    if (!planilha && ehModeloDe(pasta, 'produtos')) throw erroDeNegocio(400, MODELO_TROCADO.servicos);
     if (!planilha) throw erroDeNegocio(400, 'Não encontramos a aba "Serviços" do modelo. Baixe a planilha modelo e preencha nela.');
     const { linhas, problemas } = lerAba(planilha, COLUNAS_SERVICO);
     conferirLimite(linhas, 'serviços');
