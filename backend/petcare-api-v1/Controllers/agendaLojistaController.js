@@ -5,6 +5,9 @@ const Agendamentos = require('../Models/agendamentosModel');
 const Servicos = require('../Models/servicosModel');
 const { responderErroInterno, registrarErroInterno } = require('../utils/erroInterno');
 const { agoraNoHorarioDasLojas, adicionarDias } = require('../utils/dataLocal');
+const {
+    dataValida, expedienteDoDia, cabeNoExpediente, sobrepostos, minutosDoDia, horaDeMinutos, validarConfigAgenda
+} = require('../utils/agendaHorarios');
 
 // ========================
 // Configuração da Agenda
@@ -22,14 +25,16 @@ exports.getConfig = (req, res) => {
 
 exports.createOrUpdateConfig = (req, res) => {
     const loja_id = req.usuario.loja_id;
-    const { capacidade_por_horario, dias_limite_agendamento, intervalo_minutos, trabalha_24h } = req.body;
 
     if (!loja_id) return res.status(400).json({ message: 'ID da loja é obrigatório.' });
+
+    const { dados, erro } = validarConfigAgenda(req.body);
+    if (erro) return res.status(400).json({ message: erro });
 
     AgendaConfig.getByLojaId(loja_id, (err, existing) => {
         if (err) return responderErroInterno(res, err, "agendaLojistaController.createOrUpdateConfig");
 
-        const data = { loja_id, capacidade_por_horario, dias_limite_agendamento, intervalo_minutos, trabalha_24h };
+        const data = { loja_id, ...dados };
 
         if (existing) {
             // Atualiza
@@ -182,160 +187,88 @@ exports.deleteBloqueio = (req, res) => {
     });
 };
 
-exports.getHorariosDisponiveis = async (req, res) => {
+exports.getHorariosDisponiveis = (req, res) => {
+    const { servico_id, data } = req.query;
 
-    try {
+    if (!servico_id || !data) {
+        return res.status(400).json({
+            message: "Serviço e data são obrigatórios."
+        });
+    }
 
-        const { servico_id, data } = req.query;
+    if (!dataValida(data)) {
+        return res.status(400).json({ message: 'Data inválida.' });
+    }
 
-        if (!servico_id || !data) {
-            return res.status(400).json({
-                message: "Serviço e data são obrigatórios."
+    // Dia que já passou não tem horário; hoje, só os horários que ainda não começaram.
+    const { data: hoje, dataHora: agora } = agoraNoHorarioDasLojas();
+    if (data < hoje) return res.json([]);
+    const horaMinima = data === hoje ? agora.slice(11, 16) : null;
+
+    Servicos.getById(servico_id, (err, servico) => {
+        if (err) return responderErroInterno(res, err, "agendaLojistaController.getHorariosDisponiveis");
+        if (!servico) {
+            return res.status(404).json({
+                message: "Serviço não encontrado."
             });
         }
 
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data))) {
-            return res.status(400).json({ message: 'Data inválida.' });
-        }
-
-        // Dia que já passou não tem horário; hoje, só os horários que ainda não começaram.
-        const { data: hoje, dataHora: agora } = agoraNoHorarioDasLojas();
-        if (data < hoje) return res.json([]);
-        const horaMinima = data === hoje ? agora.slice(11, 16) : null;
-
-        Servicos.getById(servico_id, async (err, servico) => {
-
-            if (err)
-                return responderErroInterno(res, err, "agendaLojistaController.getHorariosDisponiveis");
-
-            if (!servico) {
-                return res.status(404).json({
-                    message: "Serviço não encontrado."
-                });
-            }
-
-            const loja_id = servico.loja_id;
-
-            const [ano, mes, dia] = data.split("-").map(Number);
-
-            const diaSemana = new Date(ano, mes - 1, dia).getDay();
-
-            const config = await AgendaConfig.getByLojaIdPromise(loja_id);
-
-            if (!config) {
-                return res.status(400).json({
-                    message: "Agenda não configurada para esta loja."
-                });
-            }
-
-            // Mesma regra do agendamento: só até agora + dias_limite_agendamento. Depois disso,
-            // nenhum horário (senão o cliente escolhe e o agendamento é recusado).
-            const ultimoDia = adicionarDias(hoje, Number(config.dias_limite_agendamento));
-            if (data > ultimoDia) return res.json([]);
-            const horaMaxima = data === ultimoDia ? agora.slice(11, 16) : null;
-
-            const disponibilidade =
-                await AgendaDisponibilidade.getByLojaEDiaPromise(
-                    loja_id,
-                    diaSemana
-                );
-
-            if (!disponibilidade.length) {
-                return res.json([]);
-            }
-
-            const bloqueios =
-                await AgendaBloqueios.getByDataPromise(
-                    loja_id,
-                    data
-                );
-
-            const agendamentos =
-                await Agendamentos.getByDataPromise(
-                    loja_id,
-                    data
-                );
-
-            // Cada dia possui apenas um registro de disponibilidade.
-            const horario = disponibilidade[0];
-
-            const horarios = [];
-
-            let atual = new Date(`${data}T${horario.hora_inicio}`);
-            const fim = new Date(`${data}T${horario.hora_fim}`);
-            let intervaloInicio = null;
-            let intervaloFim = null;
-
-            if (
-                horario.intervalo_inicio &&
-                horario.intervalo_fim
-            ) {
-
-                intervaloInicio =
-                    new Date(`${data}T${horario.intervalo_inicio}`);
-
-                intervaloFim =
-                    new Date(`${data}T${horario.intervalo_fim}`);
-
-            }
-
-            while (atual < fim) {
-
-                const horaStr = atual.toTimeString().slice(0, 5);
-
-                if (
-
-                    intervaloInicio &&
-                    atual >= intervaloInicio &&
-                    atual < intervaloFim
-
-                ) {
-
-                    atual.setMinutes(
-                        atual.getMinutes() + config.intervalo_minutos
-                    );
-
-                    continue;
-
-                }
-
-                // Quantos agendamentos existem neste horário
-                const quantidade = agendamentos.filter(ag =>
-                    new Date(ag.data_inicio).toTimeString().slice(0, 5) === horaStr
-                ).length;
-
-                // Verifica se existe bloqueio
-                const bloqueado = bloqueios.some(b =>
-                    new Date(b.data_inicio) <= atual &&
-                    new Date(b.data_fim) > atual
-                );
-
-                if (
-                    !bloqueado &&
-                    quantidade < config.capacidade_por_horario &&
-                    !(horaMinima && horaStr <= horaMinima) &&
-                    !(horaMaxima && horaStr > horaMaxima)
-                ) {
-                    horarios.push(horaStr);
-                }
-
-                atual.setMinutes(
-                    atual.getMinutes() + config.intervalo_minutos
-                );
-
-            }
-
-            return res.json(horarios);
-
-        });
-
-    } catch (error) {
-
-        responderErroInterno(res, error, "agendaLojistaController.getHorariosDisponiveis - Erro ao gerar horários");
-
-    }
-
+        listarHorariosLivres(servico, data, hoje, agora, horaMinima)
+            .then((resposta) => (resposta.erro
+                ? res.status(400).json({ message: resposta.erro })
+                : res.json(resposta.horarios)))
+            .catch((erro) => responderErroInterno(res, erro, "agendaLojistaController.getHorariosDisponiveis - Erro ao gerar horários"));
+    });
 };
+
+/*
+ * Horários em que o serviço cabe inteiro: dentro do expediente, fora do
+ * almoço e dos bloqueios, e com vaga em todo o tempo de atendimento.
+ * São as mesmas regras que o agendamento confere ao ser criado.
+ */
+async function listarHorariosLivres(servico, data, hoje, agora, horaMinima) {
+    const loja_id = servico.loja_id;
+    const config = await AgendaConfig.getByLojaIdPromise(loja_id);
+    if (!config) return { erro: "Agenda não configurada para esta loja." };
+
+    // Mesma regra do agendamento: só até agora + dias_limite_agendamento. Depois disso,
+    // nenhum horário (senão o cliente escolhe e o agendamento é recusado).
+    const ultimoDia = adicionarDias(hoje, Number(config.dias_limite_agendamento));
+    if (data > ultimoDia) return { horarios: [] };
+    const horaMaxima = data === ultimoDia ? agora.slice(11, 16) : null;
+
+    const passo = Number(config.intervalo_minutos);
+    const duracao = Number(servico.duracao_min);
+    if (!Number.isInteger(passo) || passo <= 0 || !(duracao > 0)) return { horarios: [] };
+
+    const [ano, mes, dia] = data.split("-").map(Number);
+    const diaSemana = new Date(ano, mes - 1, dia).getDay();
+    const disponibilidade = await AgendaDisponibilidade.getByLojaEDiaPromise(loja_id, diaSemana);
+    // Cada dia possui apenas um registro de disponibilidade.
+    const expediente = expedienteDoDia(config, disponibilidade);
+    if (!expediente) return { horarios: [] };
+
+    const [bloqueios, agendamentos] = await Promise.all([
+        AgendaBloqueios.getByDataPromise(loja_id, data),
+        Agendamentos.getByDataPromise(loja_id, data)
+    ]);
+
+    const horarios = [];
+    for (let minuto = minutosDoDia(expediente.hora_inicio); minuto < minutosDoDia(expediente.hora_fim); minuto += passo) {
+        const horaStr = horaDeMinutos(minuto);
+        if (horaMinima && horaStr <= horaMinima) continue;
+        if (horaMaxima && horaStr > horaMaxima) continue;
+        if (!cabeNoExpediente(expediente, passo, minuto, duracao)) continue;
+
+        const inicio = new Date(`${data}T${horaStr}`);
+        const fim = new Date(inicio.getTime() + duracao * 60000);
+        if (sobrepostos(bloqueios, inicio, fim).length) continue;
+        if (sobrepostos(agendamentos, inicio, fim).length >= config.capacidade_por_horario) continue;
+
+        horarios.push(horaStr);
+    }
+    return { horarios };
+}
 
 exports.deleteDisponibilidadeByLoja = (req, res) => {
 

@@ -201,12 +201,14 @@ exports.webhook = async (req, res) => {
             mpUserId: req.body?.user_id
         });
     } catch (error) {
+        /*
+         * Falha ao gravar (ex.: banco fora do ar): nada foi salvo pela metade.
+         * Respondendo 500, o Mercado Pago reenvia o aviso mais tarde (com
+         * intervalos crescentes e número limitado de tentativas).
+         */
         registrarErroInterno('pagamentosController: Erro ao processar pagamento do Mercado Pago', error);
+        return res.sendStatus(500);
     }
 
-    /*
-     * O webhook foi autenticado. Respondemos 200 mesmo com erro interno para
-     * o Mercado Pago não reenviar em loop; o erro fica registrado no log.
-     */
     return res.sendStatus(200);
 };

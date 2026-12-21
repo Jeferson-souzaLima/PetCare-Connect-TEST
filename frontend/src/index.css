@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* O navegador dá ao fieldset largura mínima igual ao conteúdo; sem isto,
+     uma faixa de rolagem horizontal dentro dele alarga a página no celular. */
+  fieldset {
+    min-width: 0;
+  }
+}
+
 .react-calendar {
   border: none;
   width: 100%;

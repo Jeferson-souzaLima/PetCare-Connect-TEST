@@ -83,21 +83,6 @@ exports.getPaginados = (page, limit, filtros, callback) => {
     });
 };
 
-exports.update = (id, dados, callback) => {
-    // "ativo" (aprovação da loja) só muda pelo painel do admin.
-    const { nome_fantasia, cnpj, descricao, cidade, uf, endereco, imagem } = dados;
-    const sql = `
-        UPDATE lojas
-        SET nome_fantasia = ?, cnpj = ?, descricao = ?, cidade = ?, uf = ?, endereco = ?, imagem = ?
-        WHERE id = ?
-    `;
-    db.query(sql, [nome_fantasia, cnpj, descricao, cidade, uf, endereco, imagem, id], callback);
-};
-
-exports.delete = (id, callback) => {
-    db.query('DELETE FROM lojas WHERE id = ?', [id], callback);
-};
-
 //
 // ===============================
 // VERIFICAR SE EXISTE POR ID

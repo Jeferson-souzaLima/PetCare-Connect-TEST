@@ -7,6 +7,7 @@ for (const nome of ['DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_SECRET'
     process.env[nome] = process.env[nome] || (nome === 'JWT_SECRET' ? 'segredo-de-teste-com-mais-de-32-caracteres' : 'test');
 }
 
+const db = require('../db');
 const PagamentosModel = require('../Models/pagamentosModel');
 const PedidosModel = require('../Models/pedidosModel');
 const AgendamentosModel = require('../Models/agendamentosModel');
@@ -23,6 +24,10 @@ const silenciarLogs = (t) => {
 /** Simula as chamadas de banco usadas no fluxo e registra o que foi chamado. */
 function simularModelos(t, { pagamentos = [], pagamentoComLoja = null, agendamentoAfetado = 1 } = {}) {
     const chamadas = [];
+    // A gravação do resultado roda numa transação (sem banco real nos testes).
+    t.mock.method(db, 'beginTransaction', (cb) => cb(null));
+    t.mock.method(db, 'commit', (cb) => { chamadas.push(['COMMIT']); cb(null); });
+    t.mock.method(db, 'rollback', (cb) => { chamadas.push(['ROLLBACK']); cb(); });
     t.mock.method(PagamentosModel, 'getByReferencia', (tipo, id, cb) => {
         chamadas.push(['getByReferencia', tipo, id]);
         cb(null, pagamentos);
@@ -96,105 +101,80 @@ test('tarifa do gateway soma só a tarifa do Mercado Pago, sem a comissão', () 
     assert.equal(servico.calcularTarifaGateway({}), 0);
 });
 
-test('pagamento aprovado de pedido grava gateway, status e confirma o pedido', (t, done) => {
+test('pagamento aprovado de pedido grava gateway, status e confirma o pedido na mesma transação', async (t) => {
     silenciarLogs(t);
     const chamadas = simularModelos(t);
 
-    servico.registrarResultadoPagamento(
-        { id: 7, tipo_referencia: 'pedido', referencia_id: 42 },
-        123456,
-        'aprovado',
-        () => {
-            assert.deepEqual(chamadas, [
-                ['updateGatewayPaymentId', 7, '123456'],
-                ['updateStatus', 7, 'aprovado'],
-                ['confirmarPagamento', 42]
-            ]);
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento({ id: 7, tipo_referencia: 'pedido', referencia_id: 42 }, 123456, 'aprovado');
+
+    assert.deepEqual(chamadas, [
+        ['updateGatewayPaymentId', 7, '123456'],
+        ['updateStatus', 7, 'aprovado'],
+        ['confirmarPagamento', 42],
+        ['COMMIT']
+    ]);
 });
 
-test('pagamento aprovado de agendamento confirma o agendamento', (t, done) => {
+test('pagamento aprovado de agendamento confirma o agendamento', async (t) => {
     silenciarLogs(t);
     const chamadas = simularModelos(t);
 
-    servico.registrarResultadoPagamento(
-        { id: 3, tipo_referencia: 'agendamento', referencia_id: 9 },
-        555,
-        'aprovado',
-        () => {
-            assert.deepEqual(chamadas.at(-1), ['agendamento.confirmarPagamento', 9]);
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento({ id: 3, tipo_referencia: 'agendamento', referencia_id: 9 }, 555, 'aprovado');
+
+    assert.deepEqual(chamadas.at(-2), ['agendamento.confirmarPagamento', 9]);
 });
 
-test('pagamento aprovado depois do prazo não reconfirma o agendamento e é estornado', (t, done) => {
+test('pagamento aprovado depois do prazo não reconfirma o agendamento e é estornado', async (t) => {
     silenciarLogs(t);
     simularModelos(t, { agendamentoAfetado: 0 });
     const estornar = t.mock.method(EstornoService, 'estornarPagamento', async () => {});
 
-    servico.registrarResultadoPagamento(
-        { id: 3, tipo_referencia: 'agendamento', referencia_id: 9, valor_comissao: '8.00', loja_id: 4 },
-        555,
-        'aprovado',
-        () => {
-            const { pagamento } = estornar.mock.calls[0].arguments[0];
-            assert.equal(pagamento.id, 3);
-            assert.equal(pagamento.gateway_payment_id, '555');
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento(
+        { id: 3, tipo_referencia: 'agendamento', referencia_id: 9, valor_comissao: '8.00', loja_id: 4 }, 555, 'aprovado');
+
+    const { pagamento } = estornar.mock.calls[0].arguments[0];
+    assert.equal(pagamento.id, 3);
+    assert.equal(pagamento.gateway_payment_id, '555');
 });
 
-test('pedido aprovado com reserva vencida é estornado como obrigatório; falha fica pendente e no log', (t, done) => {
+test('pedido aprovado com reserva vencida é estornado como obrigatório; falha fica pendente e no log', async (t) => {
     silenciarLogs(t);
     simularModelos(t);
     t.mock.method(PedidosModel, 'confirmarPagamento', (id, cb) => cb(null, { affectedRows: 0 }));
     const estornar = t.mock.method(EstornoService, 'estornarPagamento', async () => { throw new Error('mp fora'); });
 
-    servico.registrarResultadoPagamento(
-        { id: 7, tipo_referencia: 'pedido', referencia_id: 42 },
-        123,
-        'aprovado',
-        () => {
-            const logs = console.error.mock.calls.map(c => String(c.arguments[0]));
-            assert.ok(logs.some(l => /estorno pendente \(pagamento 7\)/.test(l)));
-            assert.equal(estornar.mock.calls[0].arguments[0].obrigatorio, true);
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento({ id: 7, tipo_referencia: 'pedido', referencia_id: 42 }, 123, 'aprovado');
+
+    const logs = console.error.mock.calls.map(c => String(c.arguments[0]));
+    assert.ok(logs.some(l => /estorno pendente \(pagamento 7\)/.test(l)));
+    assert.equal(estornar.mock.calls[0].arguments[0].obrigatorio, true);
 });
 
-test('pagamento expirado de agendamento cancela o agendamento (status válido)', (t, done) => {
+test('pagamento expirado de agendamento cancela o agendamento (status válido)', async (t) => {
     silenciarLogs(t);
     const chamadas = simularModelos(t);
 
-    servico.registrarResultadoPagamento(
-        { id: 3, tipo_referencia: 'agendamento', referencia_id: 9 },
-        555,
-        'expirado',
-        () => {
-            assert.deepEqual(chamadas.at(-1), ['agendamento.cancelarPorFaltaDePagamento', 9]);
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento({ id: 3, tipo_referencia: 'agendamento', referencia_id: 9 }, 555, 'expirado');
+
+    assert.deepEqual(chamadas.at(-2), ['agendamento.cancelarPorFaltaDePagamento', 9]);
 });
 
-test('pagamento recusado de agendamento não altera o agendamento', (t, done) => {
+test('pagamento recusado de agendamento não altera o agendamento', async (t) => {
     silenciarLogs(t);
     const chamadas = simularModelos(t);
 
-    servico.registrarResultadoPagamento(
-        { id: 3, tipo_referencia: 'agendamento', referencia_id: 9 },
-        555,
-        'recusado',
-        () => {
-            assert.equal(chamadas.some(([nome]) => nome.startsWith('agendamento.')), false);
-            done();
-        }
-    );
+    await servico.registrarResultadoPagamento({ id: 3, tipo_referencia: 'agendamento', referencia_id: 9 }, 555, 'recusado');
+
+    assert.equal(chamadas.some(([nome]) => nome.startsWith('agendamento.')), false);
+});
+
+test('falha ao confirmar a venda desfaz a gravação e o erro sobe (nada fica pela metade)', async (t) => {
+    silenciarLogs(t);
+    const chamadas = simularModelos(t);
+    t.mock.method(PedidosModel, 'confirmarPagamento', (id, cb) => cb(new Error('banco fora')));
+
+    await assert.rejects(servico.registrarResultadoPagamento({ id: 7, tipo_referencia: 'pedido', referencia_id: 42 }, 1, 'aprovado'));
+    assert.deepEqual(chamadas.at(-1), ['ROLLBACK']);
 });
 
 // ---------------------------------------------------------------------------
@@ -253,7 +233,8 @@ test('webhook do split consulta o pagamento com o token da loja e confirma o ped
         ['updateTarifaGateway', 11, 2.99],
         ['updateGatewayPaymentId', 11, '999'],
         ['updateStatus', 11, 'aprovado'],
-        ['confirmarPagamento', 5]
+        ['confirmarPagamento', 5],
+        ['COMMIT']
     ]);
 });
 
@@ -306,7 +287,8 @@ test('webhook de pagamento antigo (conta da plataforma) continua funcionando', a
         ['updateTarifaGateway', 11, 0],
         ['updateGatewayPaymentId', 11, '999'],
         ['updateStatus', 11, 'aprovado'],
-        ['confirmarPagamento', 5]
+        ['confirmarPagamento', 5],
+        ['COMMIT']
     ]);
 });
 
@@ -348,4 +330,70 @@ test('webhook com assinatura inválida responde 401', async (t) => {
     const resposta = await chamarWebhook(requisicaoAssinada('999', 777));
 
     assert.equal(resposta.status, 401);
+});
+
+// Cenários da revisão de lançamento: duas tentativas de pagamento da mesma venda.
+
+test('aviso atrasado de outra tentativa (Pix vencido) não apaga o pagamento aprovado', async (t) => {
+    silenciarLogs(t);
+    process.env.MP_WEBHOOK_SECRET = SEGREDO;
+    simularContas(t);
+    const chamadas = simularModelos(t, { pagamentoComLoja: { ...PAGAMENTO_SPLIT, status: 'aprovado', gateway_payment_id: '502' } });
+    t.mock.method(MercadoPagoService, 'buscarPagamento', async () => ({
+        id: 501, status: 'cancelled', external_reference: 'pagamento:11', transaction_amount: 59.9
+    }));
+
+    const resposta = await chamarWebhook(requisicaoAssinada('501', 777));
+
+    assert.equal(resposta.status, 200);
+    assert.deepEqual(chamadas, [['getComLoja', 11]]);
+});
+
+test('segunda aprovação da mesma venda é devolvida ao cliente, sem mexer no primeiro pagamento', async (t) => {
+    silenciarLogs(t);
+    process.env.MP_WEBHOOK_SECRET = SEGREDO;
+    simularContas(t);
+    const chamadas = simularModelos(t, { pagamentoComLoja: { ...PAGAMENTO_SPLIT, status: 'aprovado', gateway_payment_id: '601' } });
+    t.mock.method(MercadoPagoService, 'buscarPagamento', async () => ({
+        id: 602, status: 'approved', external_reference: 'pagamento:11', transaction_amount: 59.9
+    }));
+    const estornar = t.mock.method(MercadoPagoService, 'estornarPagamento', async () => ({}));
+
+    const resposta = await chamarWebhook(requisicaoAssinada('602', 777));
+
+    assert.equal(resposta.status, 200);
+    assert.deepEqual(estornar.mock.calls[0].arguments, ['602', 'APP_USR-loja-4', 'estorno-duplicado-602']);
+    assert.deepEqual(chamadas, [['getComLoja', 11]]);
+});
+
+test('se o estorno da cobrança em dobro falhar, o webhook responde 500 para o Mercado Pago reenviar', async (t) => {
+    silenciarLogs(t);
+    process.env.MP_WEBHOOK_SECRET = SEGREDO;
+    simularContas(t);
+    simularModelos(t, { pagamentoComLoja: { ...PAGAMENTO_SPLIT, status: 'aprovado', gateway_payment_id: '601' } });
+    t.mock.method(MercadoPagoService, 'buscarPagamento', async () => ({
+        id: 602, status: 'approved', external_reference: 'pagamento:11', transaction_amount: 59.9
+    }));
+    t.mock.method(MercadoPagoService, 'estornarPagamento', async () => { throw new Error('mp fora'); });
+
+    const resposta = await chamarWebhook(requisicaoAssinada('602', 777));
+
+    assert.equal(resposta.status, 500);
+});
+
+test('banco fora do ar ao confirmar: webhook responde 500 e o pagamento continua pendente para o reenvio', async (t) => {
+    silenciarLogs(t);
+    process.env.MP_WEBHOOK_SECRET = SEGREDO;
+    simularContas(t);
+    const chamadas = simularModelos(t, { pagamentoComLoja: PAGAMENTO_SPLIT });
+    t.mock.method(PedidosModel, 'confirmarPagamento', (id, cb) => cb(new Error('banco fora')));
+    t.mock.method(MercadoPagoService, 'buscarPagamento', async () => ({
+        id: 999, status: 'approved', external_reference: 'pagamento:11', transaction_amount: 59.9
+    }));
+
+    const resposta = await chamarWebhook(requisicaoAssinada('999', 777));
+
+    assert.equal(resposta.status, 500);
+    assert.deepEqual(chamadas.at(-1), ['ROLLBACK']);
+    assert.equal(chamadas.some(([nome]) => nome === 'COMMIT'), false);
 });
