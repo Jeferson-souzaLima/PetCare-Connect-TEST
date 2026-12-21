@@ -87,7 +87,16 @@ exports.getAgendavel = (id, callback) => {
     db.query(
         'SELECT s.* FROM servicos s INNER JOIN lojas l ON l.id = s.loja_id AND l.ativo = 1 WHERE s.id = ?',
         [id],
-        (err, results) => (err ? callback(err) : callback(null, results[0]))
+        (err, results) => (err ? callback(err) : callback(null, comFicha(results[0])))
+    );
+};
+
+/** Serviços ativos de uma loja aprovada (página pública da loja). */
+exports.getAtivosDeLojaAtiva = (lojaId, callback) => {
+    db.query(
+        'SELECT s.* FROM servicos s INNER JOIN lojas l ON l.id = s.loja_id AND l.ativo = 1 WHERE s.loja_id = ? AND s.ativo = 1',
+        [lojaId],
+        (err, results) => (err ? callback(err) : callback(null, results.map(comFicha)))
     );
 };
 

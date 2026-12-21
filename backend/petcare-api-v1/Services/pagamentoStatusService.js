@@ -7,153 +7,91 @@ const EstornoService = require('./estornoService');
 const { registrarErroInterno } = require('../utils/erroInterno');
 const { mapearStatusMercadoPago, valorConfere } = require('../utils/statusPagamento');
 const ImpulsionamentoService = require('./impulsionamentoService');
+const { transacao } = require('../utils/transacao');
 
-/**
- * Reflete o novo status do pagamento no pedido ou agendamento de origem.
- * Sempre chama `concluir()` ao final, com ou sem erro (os erros são registrados em log).
- */
+/** Chama uma função de model no estilo callback e devolve uma Promise. */
+const emPromessa = (chamar) => new Promise((resolve, reject) =>
+    chamar((erro, resultado) => (erro ? reject(erro) : resolve(resultado))));
+
 /*
- * Pagamento aprovado que não confirmou a venda (prazo vencido, ou o cliente
- * pagou duas tentativas): o dinheiro não pode ficar com a loja sem a venda.
- * Estorna automaticamente; se falhar, fica pendente: o sistema tenta de novo
- * a cada 30 minutos e avisa os administradores e a loja.
+ * Pagamento aprovado que não confirmou a venda (prazo vencido, ou venda já
+ * cancelada): o dinheiro não pode ficar com a loja sem a venda. Estorna
+ * automaticamente; se falhar, fica pendente: o sistema tenta de novo a cada
+ * 30 minutos e avisa os administradores e a loja.
  */
-function estornarPagamentoSemVenda(pagamentoInterno, motivo, concluir) {
-    console.warn(`${motivo} Estornando pagamento.`, {
+async function estornarPagamentoSemVenda(pagamentoInterno) {
+    console.warn('Pagamento aprovado sem venda confirmada (prazo vencido ou venda já paga/cancelada). Estornando pagamento.', {
         pagamento_id: pagamentoInterno.id,
         referencia_id: pagamentoInterno.referencia_id
     });
 
-    EstornoService.estornarPagamento({ pagamento: pagamentoInterno, obrigatorio: true })
-        .catch(erro => registrarErroInterno(`pagamentoStatusService: estorno pendente (pagamento ${pagamentoInterno.id})`, erro))
-        .finally(concluir);
+    await EstornoService.estornarPagamento({ pagamento: pagamentoInterno, obrigatorio: true })
+        .catch(erro => registrarErroInterno(`pagamentoStatusService: estorno pendente (pagamento ${pagamentoInterno.id})`, erro));
 }
 
-function aplicarStatusNaReferencia(pagamentoInterno, novoStatus, concluir) {
+/*
+ * A venda já foi paga por outra tentativa e o cliente pagou de novo (ex.: duas
+ * abas do checkout). O pagamento interno continua com o primeiro aprovado; o
+ * segundo é devolvido. Se o estorno falhar, o erro sobe: o webhook responde
+ * 500 e o Mercado Pago reenvia o aviso, tentando de novo.
+ */
+async function estornarPagamentoDuplicado(pagamentoInterno, gatewayPaymentId, accessToken) {
+    console.warn('Venda paga duas vezes. Estornando a segunda cobrança.', {
+        pagamento_id: pagamentoInterno.id,
+        gateway_payment_id: gatewayPaymentId
+    });
 
-    if (pagamentoInterno.tipo_referencia === 'pedido') {
+    await MercadoPagoService.estornarPagamento(gatewayPaymentId, accessToken, `estorno-duplicado-${gatewayPaymentId}`);
+}
 
-        if (novoStatus === 'aprovado') {
-            return PedidosModel.confirmarPagamento(pagamentoInterno.referencia_id, (erro, resultado) => {
-                if (erro) {
-                    registrarErroInterno('pagamentoStatusService: confirmar pedido após pagamento', erro);
-                    return concluir();
-                }
-                if (resultado.affectedRows === 0) {
-                    return estornarPagamentoSemVenda(pagamentoInterno, 'Pedido não confirmado: reserva expirada ou pedido já pago/cancelado.', concluir);
-                }
-                return concluir();
-            });
-        }
+/*
+ * Reflete o novo status do pagamento no pedido ou agendamento de origem.
+ * Retorna true quando um pagamento aprovado não confirmou a venda.
+ *
+ * Recusado, pendente, em análise: a venda continua aguardando pagamento,
+ * para o cliente tentar de novo. Cancelado ou expirado libera o horário do
+ * agendamento; o pedido é liberado quando a reserva de estoque vence.
+ */
+async function aplicarStatusNaReferencia(pagamentoInterno, novoStatus) {
+    const { tipo_referencia: tipo, referencia_id: referenciaId } = pagamentoInterno;
 
-        return concluir();
+    if (novoStatus === 'aprovado') {
+        const modelo = { pedido: PedidosModel, agendamento: AgendamentosModel }[tipo];
+        if (!modelo) return false;
+        const resultado = await emPromessa((cb) => modelo.confirmarPagamento(referenciaId, cb));
+        return resultado.affectedRows === 0;
     }
 
-    if (pagamentoInterno.tipo_referencia === 'agendamento') {
-
-        // Pagamento aprovado → confirma o agendamento
-        if (novoStatus === 'aprovado') {
-            return AgendamentosModel.confirmarPagamento(
-                pagamentoInterno.referencia_id,
-                (err, resultado) => {
-                    if (err) {
-                        registrarErroInterno('pagamentoStatusService: confirmar agendamento após pagamento', err);
-                        return concluir();
-                    }
-
-                    if (resultado.affectedRows === 0) {
-                        return estornarPagamentoSemVenda(pagamentoInterno, 'Agendamento não confirmado: prazo de pagamento vencido ou agendamento já pago/cancelado.', concluir);
-                    }
-
-                    console.log('Agendamento confirmado após pagamento:', pagamentoInterno.referencia_id);
-                    return concluir();
-                }
-            );
-        }
-
-        // Pagamento cancelado ou expirado
-        // → cancela o agendamento e libera o horário
-        if (novoStatus === 'cancelado' || novoStatus === 'expirado') {
-            return AgendamentosModel.cancelarPorFaltaDePagamento(
-                pagamentoInterno.referencia_id,
-                (err) => {
-                    if (err) {
-                        registrarErroInterno('pagamentoStatusService: cancelar agendamento após pagamento', err);
-                        return concluir();
-                    }
-
-                    console.log('Agendamento cancelado após pagamento:', {
-                        agendamento_id: pagamentoInterno.referencia_id,
-                        motivo: novoStatus
-                    });
-                    return concluir();
-                }
-            );
-        }
-
-        /*
-         * rejected → pagamento recusado.
-         *
-         * O agendamento permanece aguardando_pagamento para permitir
-         * uma nova tentativa.
-         *
-         * pending / in_process / in_mediation
-         * também não alteram o agendamento.
-         */
-        return concluir();
+    if (tipo === 'agendamento' && (novoStatus === 'cancelado' || novoStatus === 'expirado')) {
+        await emPromessa((cb) => AgendamentosModel.cancelarPorFaltaDePagamento(referenciaId, cb));
     }
 
-    return concluir();
+    return false;
 }
 
 /**
- * Grava o ID do pagamento no gateway, atualiza o status do pagamento interno
- * e aplica o resultado no pedido/agendamento. Chama `concluir()` ao final.
+ * Grava o ID do pagamento no gateway, o status e a tarifa, e aplica o
+ * resultado no pedido/agendamento, tudo numa transação: se algo falhar, nada
+ * fica gravado e o erro sobe (o webhook responde 500 e o Mercado Pago reenvia).
+ * Pagamento aprovado sem venda é estornado depois do commit.
  */
-function registrarResultadoPagamento(pagamentoInterno, gatewayPaymentId, novoStatus, concluir) {
+async function registrarResultadoPagamento(pagamentoInterno, gatewayPaymentId, novoStatus, tarifaGateway = null) {
+    const gatewayId = String(gatewayPaymentId);
 
-    /*
-     * Primeiro salvamos o ID real do pagamento
-     * gerado pelo Mercado Pago.
-     */
-    PagamentosModel.updateGatewayPaymentId(
-        pagamentoInterno.id,
-        String(gatewayPaymentId),
-        (err) => {
+    const semVenda = await transacao(async () => {
+        if (tarifaGateway !== null) await PagamentosModel.updateTarifaGateway(pagamentoInterno.id, tarifaGateway);
+        await emPromessa((cb) => PagamentosModel.updateGatewayPaymentId(pagamentoInterno.id, gatewayId, cb));
+        await emPromessa((cb) => PagamentosModel.updateStatus(pagamentoInterno.id, novoStatus, cb));
+        return aplicarStatusNaReferencia(pagamentoInterno, novoStatus);
+    });
 
-            if (err) {
-                registrarErroInterno('pagamentoStatusService: salvar gateway_payment_id', err);
-                return concluir();
-            }
+    console.log('Pagamento atualizado com sucesso:', {
+        pagamento_id: pagamentoInterno.id,
+        gateway_payment_id: gatewayId,
+        status: novoStatus
+    });
 
-            /*
-             * Depois atualizamos o status.
-             */
-            PagamentosModel.updateStatus(
-                pagamentoInterno.id,
-                novoStatus,
-                (err) => {
-
-                    if (err) {
-                        registrarErroInterno('pagamentoStatusService: atualizar status do pagamento', err);
-                        return concluir();
-                    }
-
-                    console.log('Pagamento atualizado com sucesso:', {
-                        pagamento_id: pagamentoInterno.id,
-                        gateway_payment_id: gatewayPaymentId,
-                        status: novoStatus
-                    });
-
-                    return aplicarStatusNaReferencia(
-                        { ...pagamentoInterno, gateway_payment_id: String(gatewayPaymentId) },
-                        novoStatus,
-                        concluir
-                    );
-                }
-            );
-        }
-    );
+    if (semVenda) await estornarPagamentoSemVenda({ ...pagamentoInterno, gateway_payment_id: gatewayId });
 }
 
 /** Tarifa cobrada pelo Mercado Pago (sem a comissão da PetCare). */
@@ -249,6 +187,20 @@ async function processarNotificacaoPagamento({ paymentId, mpUserId }) {
         return;
     }
 
+    const gatewayId = String(pagamentoMercadoPago.id);
+    const registrado = pagamentoInterno.gateway_payment_id ? String(pagamentoInterno.gateway_payment_id) : null;
+    const outraTentativa = registrado !== null && registrado !== gatewayId;
+
+    /*
+     * Venda já paga (ou já estornada) por outra tentativa: o aviso atrasado de
+     * uma tentativa abandonada (ex.: Pix vencido) não apaga o pagamento, e uma
+     * segunda aprovação é cobrança em dobro, devolvida ao cliente.
+     */
+    if (outraTentativa && ['aprovado', 'estornado'].includes(pagamentoInterno.status)) {
+        if (novoStatus === 'aprovado') await estornarPagamentoDuplicado(pagamentoInterno, gatewayId, accessToken);
+        return;
+    }
+
     /*
      * O Mercado Pago avisa o mesmo pagamento mais de uma vez. Aviso repetido
      * não é reprocessado (senão um aprovado repetido seria tratado como
@@ -258,12 +210,8 @@ async function processarNotificacaoPagamento({ paymentId, mpUserId }) {
         return;
     }
 
-    if (novoStatus === 'aprovado') {
-        await PagamentosModel.updateTarifaGateway(pagamentoInterno.id, calcularTarifaGateway(pagamentoMercadoPago));
-    }
-
-    await new Promise(resolve =>
-        registrarResultadoPagamento(pagamentoInterno, pagamentoMercadoPago.id, novoStatus, resolve));
+    const tarifa = novoStatus === 'aprovado' ? calcularTarifaGateway(pagamentoMercadoPago) : null;
+    await registrarResultadoPagamento(pagamentoInterno, gatewayId, novoStatus, tarifa);
 }
 
 module.exports = {

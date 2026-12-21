@@ -9,7 +9,27 @@ const { estornarVendaSePaga } = require('../Services/estornoService');
 const { podeAcessar, podeAcessarReferencia } = require('../utils/acessoRegistro');
 const { garantirLojaRecebeOnline } = require('../Services/cobrancaService');
 const { prepararBuscaEntrega } = require('../Services/buscaEntregaService');
-const { erroDeNegocio } = require('../utils/transacao');
+const { erroDeNegocio, transacao, consultar } = require('../utils/transacao');
+const { expedienteDoDia, cabeNoExpediente, minutosDoDia } = require('../utils/agendaHorarios');
+
+/*
+ * Confere a vaga e grava o agendamento numa transação. A linha da
+ * agenda_config da loja fica travada até o fim, para que dois clientes
+ * não peguem ao mesmo tempo a última vaga do horário.
+ */
+function reservarHorario(novoAgendamento, capacidade) {
+    const { loja_id, data_inicio, data_fim } = novoAgendamento;
+    const contar = () => new Promise((resolve, reject) =>
+        Agendamentos.contarNoIntervalo(loja_id, data_inicio, data_fim, (err, r) => (err ? reject(err) : resolve(r[0].total))));
+    const criar = () => new Promise((resolve, reject) =>
+        Agendamentos.create(novoAgendamento, (err, resultado) => (err ? reject(err) : resolve(resultado))));
+
+    return transacao(async () => {
+        await consultar('SELECT id FROM agenda_config WHERE loja_id = ? FOR UPDATE', [loja_id]);
+        if (await contar() >= capacidade) throw erroDeNegocio(400, 'Horário não disponível.');
+        return criar();
+    });
+}
 
 /** Agendamento feito pelo cliente exige que a loja receba pagamento online. */
 function exigirRecebimentoOnline(usuario, lojaId) {
@@ -100,6 +120,12 @@ exports.criarAgendamento = (req, res) => {
         return res.status(400).json({ message: 'Data inválida.' });
     }
 
+    if (usuario.tipo === 'lojista' && !req.body.cliente_nome_externo) {
+        return res.status(400).json({
+            message: 'Nome do cliente é obrigatório para agendamento manual.'
+        });
+    }
+
     // ?? Não permitir passado
     if (inicio < new Date()) {
         return res.status(400).json({ message: 'Não é possível agendar no passado.' });
@@ -139,38 +165,25 @@ exports.criarAgendamento = (req, res) => {
                 });
             }
 
-            // ? Validar intervalo_minutos
-            const minutos = inicio.getMinutes();
-            if (minutos % config.intervalo_minutos !== 0) {
-                return res.status(400).json({
-                    message: `Horários permitidos de ${config.intervalo_minutos} em ${config.intervalo_minutos} minutos.`
-                });
-            }
-
-            // 3?? Validar disponibilidade (se não for 24h)
+            // 3?? Validar expediente: mesma regra da lista de horários livres
+            // (grade do intervalo, fim do atendimento e almoço).
             const validarDisponibilidade = (callback) => {
 
-                if (config.trabalha_24h === 1) {
-                    return callback();
-                }
-
                 const diaSemana = inicio.getDay(); // 0 = domingo
+                const buscarHorarios = (cb) => (Number(config.trabalha_24h) === 1
+                    ? cb(null, [])
+                    : AgendaDisponibilidade.getByLojaEDia(loja_id, diaSemana, cb));
 
-                AgendaDisponibilidade.getByLojaEDia(loja_id, diaSemana, (err, horarios) => {
+                buscarHorarios((err, horarios) => {
 
                     if (err) return responderErroInterno(res, err, "agendamentosController.criarAgendamento");
-                    if (!horarios || horarios.length === 0) {
+                    const expediente = expedienteDoDia(config, horarios);
+                    if (!expediente) {
                         return res.status(400).json({ message: 'Loja não atende neste dia.' });
                     }
 
-                    const horaInicio = inicio.toTimeString().slice(0, 5);
-                    const horaFim = fim.toTimeString().slice(0, 5);
-
-                    const dentroDoHorario = horarios.some(h => {
-                        return horaInicio >= h.hora_inicio && horaFim <= h.hora_fim;
-                    });
-
-                    if (!dentroDoHorario) {
+                    const inicioMin = minutosDoDia(inicio.toTimeString().slice(0, 5));
+                    if (!cabeNoExpediente(expediente, Number(config.intervalo_minutos), inicioMin, duracao)) {
                         return res.status(400).json({ message: 'Horário fora do expediente.' });
                     }
 
@@ -189,65 +202,42 @@ exports.criarAgendamento = (req, res) => {
                         return res.status(400).json({ message: 'Horário bloqueado pela loja.' });
                     }
 
-                    // 5?? Validar capacidade
-                    Agendamentos.contarNoIntervalo(loja_id, inicio, fim, (err, resultado) => {
+                    // 5?? Validar capacidade e criar o agendamento
+                    const { cliente_nome_externo, cliente_telefone_externo } = req.body;
 
-                        if (err) return responderErroInterno(res, err, "agendamentosController.criarAgendamento");
+                    const novoAgendamento = {
+                        loja_id,
+                        servico_id,
+                        data_inicio: inicio,
+                        data_fim: fim,
+                        observacoes,
+                        pet_nome
+                    };
 
-                        const total = resultado[0].total;
+                    // Se for cliente logado
+                    if (usuario.tipo === 'cliente') {
+                        novoAgendamento.cliente_id = usuario.id;
+                        novoAgendamento.status = 'aguardando_pagamento';
+                        novoAgendamento.criado_por = 'cliente';
+                        novoAgendamento.busca_entrega = buscaEntrega;
+                    }
 
-                        if (total >= config.capacidade_por_horario) {
-                            return res.status(400).json({
-                                message: 'Horário não disponível.'
-                            });
-                        }
+                    // Se for lojista criando manualmente
+                    if (usuario.tipo === 'lojista') {
+                        novoAgendamento.cliente_id = null;
+                        novoAgendamento.cliente_nome_externo = cliente_nome_externo;
+                        novoAgendamento.cliente_telefone_externo = cliente_telefone_externo || null;
+                        novoAgendamento.status = 'confirmado';
+                        novoAgendamento.criado_por = 'lojista';
+                    }
 
-                        // 6?? Criar agendamento
-                        const { cliente_nome_externo, cliente_telefone_externo } = req.body;
-
-                        let novoAgendamento = {
-                            loja_id,
-                            servico_id,
-                            data_inicio: inicio,
-                            data_fim: fim,
-                            observacoes,
-                            pet_nome
-                        };
-
-                        // Se for cliente logado
-                        if (usuario.tipo === 'cliente') {
-                            novoAgendamento.cliente_id = usuario.id;
-                            novoAgendamento.status = 'aguardando_pagamento';
-                            novoAgendamento.criado_por = 'cliente';
-                            novoAgendamento.busca_entrega = buscaEntrega;
-                        }
-
-                        // Se for lojista criando manualmente
-                        if (usuario.tipo === 'lojista') {
-
-                            if (!cliente_nome_externo) {
-                                return res.status(400).json({
-                                    message: 'Nome do cliente é obrigatório para agendamento manual.'
-                                });
-                            }
-
-                            novoAgendamento.cliente_id = null;
-                            novoAgendamento.cliente_nome_externo = cliente_nome_externo;
-                            novoAgendamento.cliente_telefone_externo = cliente_telefone_externo || null;
-                            novoAgendamento.status = 'confirmado';
-                            novoAgendamento.criado_por = 'lojista';
-                        }
-
-                        Agendamentos.create(novoAgendamento, (err, result) => {
-                            if (err) return responderErroInterno(res, err, "agendamentosController.criarAgendamento");
-
-                            res.status(201).json({
-                                message: 'Agendamento criado. Aguardando pagamento.',
-                                id: result.insertId
-                            });
-                        });
-
-                    });
+                    reservarHorario(novoAgendamento, config.capacidade_por_horario)
+                        .then((result) => res.status(201).json({
+                            message: 'Agendamento criado. Aguardando pagamento.',
+                            id: result.insertId
+                        }))
+                        .catch((erro) => responderErroDoServico(res, erro, "agendamentosController.criarAgendamento",
+                            'Não foi possível concluir o agendamento.', { comMessage: true }));
 
                 });
 

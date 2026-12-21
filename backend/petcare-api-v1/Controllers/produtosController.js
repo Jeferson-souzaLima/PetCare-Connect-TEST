@@ -70,8 +70,8 @@ exports.getProduto = (req, res) => {
             return res.status(404).json({ mensagem: 'Produto não encontrado.' });
         }
 
-        // Se não estiver ativo, cliente não pode ver
-        if (produto.ativo !== 1) {
+        // Produto inativo ou de loja suspensa/não aprovada: cliente não pode ver
+        if (produto.ativo !== 1 || produto.loja?.ativa === false) {
             return res.status(404).json({ mensagem: 'Produto não disponível.' });
         }
 

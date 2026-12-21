@@ -46,7 +46,8 @@ exports.listarServicos = (req, res) => {
 exports.getServico = (req, res) => {
     const id = req.params.id;
 
-    Servicos.getById(id, (err, servico) => {
+    // Só serviço de loja aprovada (ativa): loja suspensa some também pelo link direto.
+    Servicos.getAgendavel(id, (err, servico) => {
         if (err) return responderErroInterno(res, err, "servicosController.getServico");
 
         if (!servico) {
@@ -69,12 +70,8 @@ exports.getServico = (req, res) => {
 exports.listarServicosPorLoja = (req, res) => {
     const lojaId = req.params.id;
 
-    Servicos.getByLojaId(lojaId, (err, results) => {
+    Servicos.getAtivosDeLojaAtiva(lojaId, (err, ativos) => {
         if (err) return responderErroInterno(res, err, "servicosController.listarServicosPorLoja");
-
-        // Filtra apenas ativos
-        const ativos = results.filter(s => s.ativo === 1);
-
         res.json(ativos);
     });
 };

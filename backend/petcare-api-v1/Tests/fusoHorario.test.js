@@ -20,6 +20,7 @@ test('o processo da API roda no horário de Brasília', () => {
 });
 
 // Loja 2 abre todos os dias das 00:00 às 23:59, de 30 em 30 minutos, sem agendamentos.
+// O serviço dura 30 min: 23:30 não cabe (terminaria depois das 23:59), então são 47 horários.
 function agendaAbertaODiaTodo(t) {
     return simularBanco(t, db, [
         [/FROM servicos WHERE id = \?/, [{ id: 50, loja_id: 2, ativo: 1, duracao_min: 30 }]],
@@ -51,7 +52,7 @@ test('horários: hoje só oferece os que ainda não começaram; amanhã oferece 
     assert.ok(deHoje.body.every((hora) => hora > agora), `${agora}: ${deHoje.body.join(', ')}`);
 
     const deAmanha = await horarios(adicionarDias(hoje, 1));
-    assert.equal(deAmanha.body.length, 48);
+    assert.equal(deAmanha.body.length, 47);
     assert.equal(deAmanha.body[0], '00:00');
 });
 
@@ -63,7 +64,7 @@ test('horários: só até o limite de antecedência da loja (30 dias), como no a
     assert.deepEqual((await horarios(adicionarDias(hoje, 31))).body, []);
     const ultimoDia = await horarios(adicionarDias(hoje, 30));
     assert.ok(ultimoDia.body.every((hora) => hora <= agora), `${agora}: ${ultimoDia.body.join(', ')}`);
-    assert.equal((await horarios(adicionarDias(hoje, 29))).body.length, 48);
+    assert.equal((await horarios(adicionarDias(hoje, 29))).body.length, 47);
 });
 
 test('horários: data em formato inválido dá 400', async (t) => {

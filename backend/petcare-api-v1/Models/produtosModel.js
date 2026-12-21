@@ -214,6 +214,7 @@ exports.getById = (id, callback) => {
             l.imagem AS loja_logo,
             ${entregaDisponivelSql('l.')} AS loja_entrega_ativa,
             EXISTS (SELECT 1 FROM lojas_mercadopago mp WHERE mp.loja_id = l.id) AS loja_recebe_online,
+            l.ativo AS loja_ativa,
 
             pi.id AS imagem_id,
             pi.caminho AS imagem_caminho,
@@ -400,7 +401,7 @@ exports.getAtivosByLojaId = (lojaId, callback) => {
             pi.principal AS imagem_principal
 
         FROM produtos p
-        JOIN lojas l ON l.id = p.loja_id
+        JOIN lojas l ON l.id = p.loja_id AND l.ativo = 1
         LEFT JOIN produtoimagens pi ON pi.produto_id = p.id
         WHERE p.loja_id = ?
           AND ${produtoNaVitrineSql('p.')}
@@ -622,6 +623,9 @@ function agruparProdutos(results) {
             }
             if (row.loja_recebe_online !== undefined) {
                 produtosMap[row.produto_id].loja.recebe_online = Number(row.loja_recebe_online) === 1;
+            }
+            if (row.loja_ativa !== undefined) {
+                produtosMap[row.produto_id].loja.ativa = Number(row.loja_ativa) === 1;
             }
         }
 

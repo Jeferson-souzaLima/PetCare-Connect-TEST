@@ -7,7 +7,7 @@ import { normalizarTexto } from "./formatadores.js";
  * Ao mudar uma dessas regras, atualize o texto aqui.
  */
 
-export const EMAIL_SUPORTE = "contato@petcareconnect.com.br";
+export const EMAIL_SUPORTE = "petcareconnect10@gmail.com";
 
 export const TOPICOS_AJUDA = [
   { id: "comecar", rotulo: "Primeiros passos" },

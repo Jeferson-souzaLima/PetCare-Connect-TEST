@@ -100,6 +100,9 @@ setInterval(() => agendamentosModel.liberarHorariosNaoPagos(
 setInterval(() => reprocessarEstornosPendentes()
     .catch((err) => registrarErroInterno('app: reprocessar estornos pendentes', err)), 30 * 60 * 1000).unref();
 
+// Rede de segurança: uma promessa rejeitada sem tratamento é registrada em vez de derrubar a API inteira.
+process.on('unhandledRejection', (erro) => registrarErroInterno('app: promessa rejeitada sem tratamento', erro));
+
 // Inicia o servidor
 const PORT = Number(process.env.PORT || 3000);
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {

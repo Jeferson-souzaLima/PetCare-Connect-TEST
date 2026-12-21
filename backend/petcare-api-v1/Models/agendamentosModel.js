@@ -77,11 +77,12 @@ const Agendamentos = {
             SELECT *
             FROM agendamentos
             WHERE loja_id = ?
-            AND DATE(data_inicio) = ?
+            AND data_inicio < DATE_ADD(?, INTERVAL 1 DAY)
+            AND data_fim > ?
             AND status IN ('aguardando_pagamento', 'confirmado')
         `;
 
-            db.query(sql, [loja_id, data], (err, results) => {
+            db.query(sql, [loja_id, data, data], (err, results) => {
 
                 if (err) {
                     return reject(err);

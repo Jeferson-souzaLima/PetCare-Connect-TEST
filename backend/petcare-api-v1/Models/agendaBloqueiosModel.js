@@ -45,10 +45,12 @@ const AgendaBloqueios = {
             SELECT *
             FROM agenda_bloqueios
             WHERE loja_id = ?
-            AND DATE(data_inicio) = ?
+            AND data_inicio < DATE_ADD(?, INTERVAL 1 DAY)
+            AND data_fim > ?
         `;
 
-            db.query(sql, [loja_id, data], (err, results) => {
+            // Bloqueios que tocam o dia, inclusive os de vários dias.
+            db.query(sql, [loja_id, data, data], (err, results) => {
 
                 if (err) {
                     return reject(err);
